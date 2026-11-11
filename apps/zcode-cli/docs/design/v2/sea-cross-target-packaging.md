@@ -140,7 +140,9 @@ ESM/CommonJS 的实际目标文件，不能用全局 `zod` alias 把 v3 重定�
 
 ## CLI 版本来源
 
-普通 Node CLI bundle 和 SEA binary 必须使用仓库根目录 `package.json` 的 `version` 注入 `__CLI_VERSION__`。`packages/cli/package.json` 只是 workspace 子包元数据，不能作为 `zcode --version`、`zcode version`、`zcode doctor --json`、ZCode app-server 初始化版本字段、MCP client initialize `version`，或 `session.version` 的来源。
+普通 Node CLI bundle、SEA 和 Bun binary 必须区分三个版本：fork 根 `VERSION` 是独立发行版本（`__CLI_VERSION__`）；仓库根 `package.json` 是完整 ZCode 产品版本（`__ZCODE_VERSION__`）；`apps/zcode-cli/package.json` 是上游 CLI workspace 版本（`__CLI_PACKAGE_VERSION__`）。没有 fork `VERSION` 时，发行版本沿用上游 CLI workspace 版本。`packages/cli/package.json` 只是 workspace 子包元数据，不能代替上述任一来源。
+
+`zcode --version`、`zcode version`、GitHub tag/release、ZCode app-server 初始化版本字段、MCP client initialize `version` 和 `session.version` 继续使用发行版本。要求完整 app 身份的 API metadata 使用产品版本，不使用较低的 CLI workspace 版本。`zcode doctor --json` 必须分别报告 `cli.releaseVersion`、`cli.appVersion` 和 `cli.cliVersion`；保留 `cli.version` 作为 `releaseVersion` 的兼容别名。普通 doctor 使用 `release version`、`app version`、`CLI version` 三个明确标签。打包验收必须与三个源文件逐一比较，防止把其中两个版本错误地合并。
 
 构建脚本读取根 `package.json` 失败，或 `version` 不是非空字符串时，应中止构建并报告根版本元数据异常。源码测试环境未经过 bundle 注入时，运行时仍保留 `0.0.0` fallback，便于直接测试 `packages/cli/src/run.ts`。
 
