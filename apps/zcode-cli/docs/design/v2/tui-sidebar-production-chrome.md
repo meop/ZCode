@@ -12,8 +12,9 @@ still leaving rich runtime diagnostics available for development builds.
   `ZCODE_RUNTIME_ENV=development`.
 - The TUI treats `developerMode` as display-only input and must not read
   `process.env` directly.
-- `TuiOptions.version` carries the CLI version that is already resolved by the
-  CLI entrypoint from the root package build metadata.
+- `TuiOptions.version` carries the fork release version resolved by the CLI
+  entrypoint from root `VERSION`, matching `zcode --version`. It is distinct
+  from the app version and the CLI workspace package version.
 - `TuiOptions.workspaceDirectory` remains the resolved absolute workspace path.
 - The CLI may resolve `TuiOptions.workspaceGitBranch` by running Git from the
   CLI boundary. Git failures, detached HEAD, missing Git, and non-repository
@@ -25,10 +26,10 @@ still leaving rich runtime diagnostics available for development builds.
   servers, modified files, and todos.
 - Developer sidebar additionally shows the OpenTUI shell subtitle, the Run
   section, the Context section, and the API diagnostics section.
-- The first sidebar row displays the product name and current CLI version as
-  `ZCode <version>`. The `ZCode` segment uses the sidebar accent blue; the
+- The first sidebar row displays the release label and current release version as
+  `Release <version>`. The `Release` segment uses the sidebar accent blue; the
   version segment uses muted text.
-- If no version is supplied, the product row falls back to `ZCode 0.0.0` so
+- If no version is supplied, the release row falls back to `Release 0.0.0` so
   embedded tests and local harnesses have deterministic output.
 - The footer never shows stale keyboard hints. It displays the workspace path.
   If a Git branch is available, it appends the branch after a colon, for example

@@ -9,6 +9,7 @@ import { getRuntimeInfo, type PresentationSurface } from "@zcode/core";
 import { color, formatJson, supportsColor } from "@zcode/core";
 import { getZCodeCopy, isUiLocale, type UiLocale } from "@zcode/i18n";
 import type { RunContext, GlobalOptions, GlobalOutputFormat } from "@zcode/shared-types";
+import { ZCODE_VERSION } from "@zcode/shared";
 import {
   applyCliRuntimeEnvSanitization,
   loadCliDotenv,
@@ -46,8 +47,10 @@ import type {
 export type { RunDependencies } from "./cli-types.js";
 
 declare const __CLI_VERSION__: string | undefined;
+declare const __CLI_PACKAGE_VERSION__: string | undefined;
 
 const version = typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : "0.0.0";
+const cliVersion = typeof __CLI_PACKAGE_VERSION__ === "string" ? __CLI_PACKAGE_VERSION__ : "0.0.0";
 
 const EMPTY_TARGET_ERROR = "--target requires non-empty text.";
 const DEFAULT_HEADLESS_PROMPT_MODE: CliPermissionMode = "yolo";
@@ -219,6 +222,10 @@ const runDoctor = (ctx: RunContext, options: GlobalOptions, workingDirectory: st
     cli: {
       name: CLI_COMMAND_NAME,
       processName: CLI_PROCESS_NAME,
+      // 产品、fork 发行与上游 CLI workspace 各自独立；保留 version 兼容已有 doctor 消费者。
+      appVersion: ZCODE_VERSION,
+      releaseVersion: version,
+      cliVersion,
       version,
     },
     runtime: {
@@ -243,7 +250,9 @@ const runDoctor = (ctx: RunContext, options: GlobalOptions, workingDirectory: st
 
   const colors = supportsColor(ctx.stdout, options.noColor);
   ctx.stdout.write(`${color.bold("zcode doctor", colors)}\n`);
-  ctx.stdout.write(`version: ${payload.cli.version}\n`);
+  ctx.stdout.write(`release version: ${payload.cli.releaseVersion}\n`);
+  ctx.stdout.write(`app version: ${payload.cli.appVersion}\n`);
+  ctx.stdout.write(`CLI version: ${payload.cli.cliVersion}\n`);
   ctx.stdout.write(`process: ${payload.runtime.processTitle}\n`);
   ctx.stdout.write(`node: ${payload.runtime.node}\n`);
   ctx.stdout.write(`platform: ${payload.runtime.platform}/${payload.runtime.arch}\n`);

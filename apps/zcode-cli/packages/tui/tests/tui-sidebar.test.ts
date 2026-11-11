@@ -182,7 +182,7 @@ test("production sidebar renders MCP server statuses", () => {
   assert.ok(lines.includes("Connection timed out"));
 });
 
-test("production sidebar shows product header and hides developer diagnostics", () => {
+test("production sidebar shows release header and hides developer diagnostics", () => {
   const node = Sidebar({
     ...baseSidebarState,
     version: "1.2.3",
@@ -192,7 +192,7 @@ test("production sidebar shows product header and hides developer diagnostics", 
   const lines = collectTextLines(node);
   const textNodes = collectTextNodes(node);
 
-  assert.equal(textNodes.find((item) => item.text === "ZCode")?.style.fg, "#7dd3fc");
+  assert.equal(textNodes.find((item) => item.text === "Release")?.style.fg, "#7dd3fc");
   assert.equal(textNodes.find((item) => item.text === " 1.2.3")?.style.fg, "#94a3b8");
   assert.equal(lines.includes("OpenTUI shell"), false);
   assert.equal(lines.includes("Run"), false);

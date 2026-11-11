@@ -33,8 +33,8 @@ const SIDEBAR_LABEL_WIDTH = 9;
 const SIDEBAR_ROW_VALUE_WIDTH = SIDEBAR_CONTENT_WIDTH - SIDEBAR_LABEL_WIDTH - 1;
 const SIDEBAR_TODO_CONTENT_WIDTH = SIDEBAR_CONTENT_WIDTH - 4;
 const SIDEBAR_TEXT_ROW_STYLE = { flexShrink: 0, height: 1, truncate: true, wrapMode: "none" };
-const PRODUCT_NAME = "ZCode";
-const PRODUCT_NAME_WIDTH = displayWidth(PRODUCT_NAME);
+const RELEASE_LABEL = "Release";
+const RELEASE_LABEL_WIDTH = displayWidth(RELEASE_LABEL);
 const DEFAULT_PRODUCT_VERSION = "0.0.0";
 const DEFAULT_MCP_STATUS = { loading: false, servers: {} };
 
@@ -142,10 +142,10 @@ function productVersionHeader(version: string | undefined): React.ReactElement {
           ...SIDEBAR_TEXT_ROW_STYLE,
           attributes: TextAttributes.BOLD,
           fg: palette.accent,
-          width: PRODUCT_NAME_WIDTH,
+          width: RELEASE_LABEL_WIDTH,
         },
       },
-      PRODUCT_NAME,
+      RELEASE_LABEL,
     ),
     h(
       "text",
@@ -154,7 +154,7 @@ function productVersionHeader(version: string | undefined): React.ReactElement {
         style: {
           ...SIDEBAR_TEXT_ROW_STYLE,
           fg: palette.muted,
-          width: SIDEBAR_CONTENT_WIDTH - PRODUCT_NAME_WIDTH,
+          width: SIDEBAR_CONTENT_WIDTH - RELEASE_LABEL_WIDTH,
         },
       },
       ` ${version ?? DEFAULT_PRODUCT_VERSION}`,
