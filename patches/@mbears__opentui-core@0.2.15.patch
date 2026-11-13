@@ -1,0 +1,42 @@
+diff --git a/index-ba782b4w.js b/index-ba782b4w.js
+--- a/index-ba782b4w.js
++++ b/index-ba782b4w.js
+@@ -10754,6 +10754,8 @@
+ // src/zig-structs.ts
+ var rgbaPackTransform = (rgba) => rgba ? ptr(rgba.buffer) : null;
+ var rgbaUnpackTransform = (ptr2) => ptr2 ? RGBA.fromArray(new Uint16Array(toArrayBuffer(ptr2, 0, 8))) : undefined;
++// Node FFI 只传裸指针；同步调用结束前必须保留结构体、子缓冲和原始颜色存储。
++const pinnedStyledTextCalls = new Set();
+ var StyledChunkStruct = defineStruct2([
+   ["text", "char*"],
+   ["text_len", "u64", { lengthOf: "text" }],
+@@ -12896,7 +12898,13 @@
+       return;
+     }
+     const chunksBuffer = StyledChunkStruct.packList(chunks);
+-    this.opentui.symbols.textBufferSetStyledText(buffer, ptr(chunksBuffer), chunks.length);
++    const lifetime = { chunksBuffer, chunks: chunks };
++    pinnedStyledTextCalls.add(lifetime);
++    try {
++      this.opentui.symbols.textBufferSetStyledText(buffer, ptr(chunksBuffer), chunks.length);
++    } finally {
++      pinnedStyledTextCalls.delete(lifetime);
++    }
+   }
+   textBufferGetLineCount(buffer) {
+     return this.opentui.symbols.textBufferGetLineCount(buffer);
+@@ -13784,7 +13792,13 @@
+       return;
+     }
+     const chunksBuffer = StyledChunkStruct.packList(nonEmptyChunks);
+-    this.opentui.symbols.editorViewSetPlaceholderStyledText(view, ptr(chunksBuffer), nonEmptyChunks.length);
++    const lifetime = { chunksBuffer, chunks: nonEmptyChunks };
++    pinnedStyledTextCalls.add(lifetime);
++    try {
++      this.opentui.symbols.editorViewSetPlaceholderStyledText(view, ptr(chunksBuffer), nonEmptyChunks.length);
++    } finally {
++      pinnedStyledTextCalls.delete(lifetime);
++    }
+   }
+   editorViewSetTabIndicator(view, indicator) {
+     this.opentui.symbols.editorViewSetTabIndicator(view, indicator);
