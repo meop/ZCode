@@ -97,8 +97,15 @@ the Host delegates to Desktop Main over its private parent port. Only Main
 accesses the system key store. Neither IPC path carries the master key or logs
 credential values. MCP OAuth storage and endpoint routing share this delegated
 store; an unavailable Host must not fall back to direct OS key-store access.
-Standalone CLI retains its own OS identity and caches key access (including a
-denial) for the process lifetime; after unlocking, restart the CLI to retry.
+Standalone CLI retains its own OS identity. On Linux, the standalone entrypoint enables private-file fallback before
+any credential access: an unbound directory may create a private `credential-secret` when Secret Service is unavailable.
+An existing file is discovered on every launch without a desktop process or environment override. Existing OS-bound
+ciphertext remains bound to its original key; failure never silently replaces that key. Protocol/desktop-hosted and
+plugin-host invocations do not enable this standalone policy. macOS and Windows retain their OS-store behavior.
+
+This changes encryption at rest, not remote authentication: persist the long-lived Z.ai platform JWT, use it across
+process restarts without another OAuth exchange, and derive short-lived project keys as needed. Honor the server's
+actual expiry and revocation; do not impose a new local 180-day timeout.
 
 The ZAI OAuth session keys are:
 
@@ -370,3 +377,7 @@ Required coverage:
 共享 PAT 换证的生命周期属于 resolver/cache owner：Key ID 定位、PAT 签发、刷新和模型 401 恢复均不携带单个调用方的 signal 或 context.abortSignal。保留 trace/logger，每次 HTTP 请求设置 15 秒超时。`resolve` 与 `resolveMaterial` 为调用方提供独立可取消等待。Z.AI 业务 token 只在主动登录时交换，使用本次登录的取消信号。验收需覆盖独立进程跨过原 OAuth token 的有效期仍能获取 PAT、旧 CLI 凭据的重登提示、取消或退出后的迟到响应，以及 PAT 的独立取消、并发和刷新。
 
 中国区桌面登录使用 `oauth:zai_cn:*`，关联材料使用 `oauth:linked_bigmodel`。独立 CLI 本期不新增中国区交互入口；开始另一条全局登录或退出时，必须在同一事务删除这些旧会话字段，避免旧关联跨账号保留。
+
+Standalone credential fallback is initialized lazily after entrypoint routing. Official plugin-host processes do not load credential-security or agent modules before loading their plugin; the plugin-host-entry regression enforces this for Node and desktop bundles.
+
+Standalone Linux entrypoints enable private-file fallback with `resetBoundStore: false`. Fresh, unbound stores can create their private key, but an unavailable key for an existing OS-bound store or an invalid managed secret fails without resetting, backing up, clearing or rebinding the store. Desktop keeps its existing automatic-reset default. The shared cipher owns key resolution and reset admission; CLI selects its policy before the first credential read.

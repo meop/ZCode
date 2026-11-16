@@ -62,6 +62,13 @@ async function main(): Promise<void> {
     : undefined;
 
   try {
+    // Linux 独立 CLI 也运行在无 Secret Service 的服务器；只为尚未绑定来源的凭据目录
+    // 开启私有文件回退，并且必须早于首次凭据读取。已绑定 OS 密钥及 Desktop 协议入口保持原规则。
+    if (process.platform === "linux" && !isProtocol && !isPluginHostInvocation(argv)) {
+      // 凭据模块会求值 shared 根入口；插件宿主必须先分流，避免提前初始化 Agent 依赖。
+      const { enablePrivateFileKeyFallback } = await import("@zcode/shared/credential-security");
+      enablePrivateFileKeyFallback({ resetBoundStore: false });
+    }
     if (argv[0] !== STORAGE_MIGRATION_COMMAND && !argv.includes("--prepare-storage"))
       Object.assign(process.env, await ensureSeaRuntimeTools());
     lifecycle?.signal.throwIfAborted();
