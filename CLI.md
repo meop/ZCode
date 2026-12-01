@@ -2,31 +2,41 @@
 
 zcode-cli is ZCode's CLI and TUI, built by [meop/ZCode](https://github.com/meop/ZCode), a fork of
 [zai-org/ZCode](https://github.com/zai-org/ZCode), as a single executable: one `zcode` binary with Node and every
-runtime asset inside, for every os and arch, released for each upstream ZCode release with custom patches for running
+runtime asset inside, with an additional Bun Linux x64 trial archive starting in rc.3, released for each upstream ZCode release with custom patches for running
 it on its own, without the desktop app.
 
-## Status of 3.18.2
+## Status of 4.0.0
 
-Based on upstream tag `v3.18.2` (`fec97590`), with `VERSION=3.18.2`. The working 3.17.2 features and the useful
-3.18.0 port changes are carried forward. The first 3.18.0 attempt's missing-model and shutdown-negotiation failures
-were not reproduced: a packaged Linux x64 CLI using an isolated copy of the existing configuration selected its default
-model, completed a real prompt and exited zero. A separate fresh-HOME PTY passed `/help`, `/new`, `/exit` and terminal
-title checks. Original credentials/configuration were verified unchanged; no global binary was replaced.
+Based on upstream tag `v4.0.0` (`a4b44451`), with `VERSION=4.0.0-rc.4` prepared for the next release candidate.
+The working 3.18.2 standalone patch stack is carried forward. Upstream's MCP hot reload and workspace trust,
+new browser/runtime flags, ADB shell preparation, proportional compaction output reserve and credential-generation
+write guards are preserved. The configurable compaction ceiling caps the new upstream threshold.
 
-Upstream's newer credential store keeps its async cipher, recovery-generation guard and transactional session writes.
-Our platform-JWT compare-and-save now uses that existing conditional-update transaction. Native resource sampling and
-protocol privacy remain upstream-owned; the standalone hook adds local process correlation and event-store pruning.
-The executable version now reads the fork's VERSION; service-facing app version remains the upstream GUI version.
-
-Validation on Linux x64: sequential workspace build, shared build and SEA packaging; 279 adapter, 132 bootstrap,
-239 CLI, 230 TUI and 135 core regressions passed (1,015 total). All 34 CLI typecheck tasks, root `pnpm typecheck`
-(with a 4 GiB JS heap ceiling), root lint and architecture checks passed. Lint reports 538 warnings and zero errors.
-Other platform runtime checks and a long authenticated memory soak are not part of this local validation. CI builds
-all six release targets; the release assets and workflow result are the publication record.
+The [3.18.2 → 4.0.0 port comparison](docs/cli-ports/4.0.0.md) pins both branches and upstream bases, maps every
+carried commit, records adaptations and corrected failures, and gives validation commands, results and remaining limits.
+Initial port validation passed 1,311 selected regressions, typechecks, lint and Linux runtime checks. CI built all six targets
+and published [4.0.0-rc.1](https://github.com/meop/ZCode/releases/tag/zcode-cli-v4.0.0-rc.1).
+The [active resource audit](docs/cli-ports/4.0.0-resource-audit.md) subsequently found three additional retention
+defects (plugin-name cache, empty subscription containers and retired watcher failures), requiring an expanded
+corrective stack, now published in [4.0.0-rc.2](https://github.com/meop/ZCode/releases/tag/zcode-cli-v4.0.0-rc.2)
+after all six CI builds passed. It also records unresolved transcript/task/MCP configuration history retention.
+The [production runtime comparison](docs/cli-ports/4.0.0-production-runtime.md) records the subsequent standalone
+minification and dedicated plugin-host packaging changes, Linux memory/behavior checks, Bun feasibility probes and
+an observed native renderer crash in the rc.2 baseline. Other-platform runtime checks and a long authenticated memory
+soak remain untested locally. RC.3 adds the native styled-text lifetime fix and a separate Bun Linux x64 trial
+archive; see the [Bun comparison and distribution contract](docs/cli-ports/4.0.0-bun-runtime.md).
+Node remains the default for the six established platform archives. CI publishes the candidate from `cli/v4.0.0` as
+[`zcode-cli-v4.0.0-rc.3`](https://github.com/meop/ZCode/releases/tag/zcode-cli-v4.0.0-rc.3).
+The next candidate removes dangling source-map references from packaged JavaScript, fixing Bun’s OpenTUI
+debug-console `UnsupportedFormat` warning without suppressing runtime warnings.
 
 ## Branches and releases
 
-- **`cli/v<upstream>`**: one branch per upstream release (`cli/v3.17.2`), holding this fork's commits on top of that
+The local rc.4 source includes the packaged source-map warning fix and the selected extra Bun bundling pass.
+Ordinary Bun builds use the measured lower-memory layout; bytecode-cache and direct-compilation experiment switches
+are not part of this branch. RC.3 remains the published candidate until a subsequent release is explicitly requested.
+
+- **`cli/v<upstream>`**: one branch per upstream release (`cli/v4.0.0`), holding this fork's commits on top of that
   release's tagged upstream commit. Upstream tags are the release signal; untagged source-sync commits do not
   automatically qualify as supported releases. Older working branches can serve maintenance fixes; discard a
   superseded, unfinished port only after its replacement works.
@@ -44,9 +54,42 @@ all six release targets; the release assets and workflow result are the publicat
 
 ## Maintenance policy
 
+Every new `cli/v<upstream>` branch must check in `docs/cli-ports/<upstream>.md` and link it from the release status
+above. Carry earlier port records forward as history. Keep `CLI.md` as the current operating guide and short status;
+the per-release document is the comparison and evidence record. Create it during the port, then update it with actual
+validation and publication results. Pin the old/new upstream bases and fork commits; a moving branch name alone is
+insufficient. Include the reproducible upstream diff, patch-stack range-diff and fork-to-fork comparison; the disposition
+of every carried feature/commit (unchanged, adapted, replaced by upstream, dropped or deferred, with reasons); new
+fork work and corrected failures; commands, observed results and durable CI/release links; and remaining untested areas.
+Distinguish patch-equivalence, source review, automated tests, manual observations and build-only evidence. Never count
+a skipped check as passed or infer behavior preservation from a clean cherry-pick. Documentation-only follow-ups may
+follow the pinned executable-source commit; do not move an existing release tag to include them.
+
 The goal is a working independent CLI/TUI, not the smallest possible diff against the GUI app. Keep reviewable commits
 by logical feature and fold direct corrections into their feature when practical. Independent follow-up work can have
 its own commit; there is no minimum commit count or requirement to keep every future branch at 13 commits.
+
+Port review has two responsibilities. Stable product requirements (working standalone auth, identity, commands,
+selection and packaging) need behavior-preservation checks. Corrective work (memory/resource leaks, runaway work,
+retention and lifecycle bugs) needs a fresh defect search in every upstream release. Reapplying the old fix is only
+one check: inspect whether its original cause is gone, moved, duplicated or made worse, and inspect new reachable
+code for analogous hazards. The corrective stack may shrink, change shape or expand; never assume release progress
+or a clean patch application makes it smaller. Retire a fix only with source/regression evidence that upstream now
+provides the required property. Expand the fork when a confirmed new defect needs another fix.
+
+For memory/resource work, trace allocation → owner → bounded lifetime/size → retirement across reloads, session
+replacement, cancellation, failure and shutdown. Inspect caches/maps/sets and retained payloads, subscriptions and
+watchers, timers/retry queues, native resources, child processes and long-lived closures. Include changed upstream
+areas and related unchanged callers, not just files already touched by the fork. Use repeated/churn regressions to
+show that retired state is released and live state still works; do not use timing/heap noise as the only evidence.
+Distinguish unreachable-resource leaks, caches that grow with retired identities, and intentional history retention
+that needs paging/persistence design. Sample JS heap, native allocations and process-tree PSS separately when
+runtime memory measurements are needed. A short idle check is not a long-session soak.
+
+Each port comparison must record this active review separately from patch carry-forward: scope and concrete paths,
+allocation/retirement findings, suspected issues ruled out with reasons, upstream fixes that let us drop old patches,
+new fixes and failing-before/passing-after regressions, and unresolved risks or runtime checks not done. An unchanged
+patch count or passing old tests is insufficient evidence for claiming that the resource audit needed no expansion.
 
 Use upstream improvements when they preserve our behavior, and drop carried fixes that upstream has made unnecessary.
 If upstream moves environment setup, identity, configuration, lifecycle or other previously shared behavior into the GUI
@@ -55,7 +98,7 @@ previously shared code is acceptable. Preserve host-owned behavior for GUI calle
 
 Before retiring an unfinished version port, carry forward its useful changes and investigate its recorded failures.
 The first 3.18.0 port identified missing standalone model selection, an MCP negotiation rejection during early shutdown,
-and a credential-store migration to OS-keyring/headless-secret encryption. Verify these on 3.18.2 rather than assuming
+and a credential-store migration to OS-keyring/headless-secret encryption. Verify these on each new release rather than assuming
 clean cherry-picks imply a working app. Credential migration tests must use an isolated HOME and copied data, since
 `ZCODE_DATA_BASE_DIR` does not redirect every credential path and 3.17.2 cannot read the newer encrypted values.
 
@@ -158,6 +201,26 @@ runs upstream's checks.
   the server whether a new one is due as the desktop app does; `/reset 5h|week` says what it would spend, and adding
   `now` spends one (`bootstrap/src/app/coding-plan-usage.ts`). `zcode doctor` shows the ZCode release as
   `app version`, under the CLI's `version`.
+
+## Standalone credential storage
+
+Login still persists the long-lived Z.ai platform JWT and reuses it across launches, deriving short-lived project
+keys as needed. The server decides its expiry (often described as about 180 days); the fork does not promise or impose
+that duration. A valid cached JWT avoids the one-hour OAuth-token exchange on every launch.
+
+3.18 and later use newer encryption at rest for `~/.zcode/v2/credentials.json`. On Linux, our standalone entrypoint enables a
+private `credential-secret` file fallback when a fresh directory has no usable Secret Service/keyring. Later launches
+discover that file automatically; no GUI, desktop session, or secret environment variable is required. Keep the secret
+with its encrypted credential file. Existing OS-bound stores retain their original key source; never silently switch
+or replace their key. macOS/Windows retain native key storage. Desktop/protocol-hosted invocations retain upstream
+host ownership. Older 3.17.2 binaries cannot read credentials migrated to the newer encryption format.
+
+The headless regression starts two fresh CLI processes with an isolated HOME and an unavailable D-Bus address,
+verifies a 0600 secret and encrypted credential file, then reopens the cached login without a keyring.
+
+For the first push of a new version branch, upstream's engineering hook assumes its internal `origin/staging` exists.
+Use the actual tagged base explicitly, for example `ZCODE_AFFECTED_TEST_BASE=v4.0.0 git push -u fork cli/v4.0.0`.
+This runs the affected-test gate against our real upstream base.
 
 ## Launch model and effort
 
