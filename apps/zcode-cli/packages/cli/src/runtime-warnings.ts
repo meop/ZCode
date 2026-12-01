@@ -7,6 +7,8 @@ type WriteCallback = (err?: Error | null) => void;
 
 const SQLITE_EXPERIMENTAL_WARNING =
   /^\(node:\d+\) ExperimentalWarning: SQLite is an experimental feature and might change at any time\r?$/;
+const SEA_LOADER_EXPERIMENTAL_WARNING =
+  /^\(node:\d+\) ExperimentalWarning: vm\.USE_MAIN_CONTEXT_DEFAULT_LOADER is an experimental feature and might change at any time\r?$/;
 const MODULE_REGISTER_DEPRECATION_WARNING =
   /^\(node:\d+\) \[DEP0205\] DeprecationWarning: `module\.register\(\)` is deprecated\. Use `module\.registerHooks\(\)` instead\.\r?$/;
 const NODE_TLS_REJECT_UNAUTHORIZED_WARNING =
@@ -99,6 +101,7 @@ function filterKnownRuntimeWarningChunk(
 
     if (
       SQLITE_EXPERIMENTAL_WARNING.test(line) ||
+      SEA_LOADER_EXPERIMENTAL_WARNING.test(line) ||
       MODULE_REGISTER_DEPRECATION_WARNING.test(line) ||
       NODE_TLS_REJECT_UNAUTHORIZED_WARNING.test(line)
     ) {
