@@ -19,6 +19,7 @@ concurrency:
 env:
   UPSTREAM: zai-org/ZCode
   NU_VERSION: 0.116.1
+  BUN_VERSION: 1.4.5
 
 jobs:
   version:
@@ -78,8 +79,30 @@ jobs:
         run: npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
       - run: nu scripts/cli.nu deps
       - run: nu scripts/cli.nu build
+      - name: Packaging regression tests
+        run: pnpm exec node --test scripts/test/cli-packaging.test.mjs apps/zcode-cli/packages/cli/tests/bun-runtime.test.mjs
       - run: nu scripts/cli.nu bin --targets ${{ matrix.targets }}
       - run: nu scripts/cli.nu package --targets ${{ matrix.targets }} --version "$VERSION"
+      - uses: oven-sh/setup-bun@v2
+        if: runner.os == 'Linux'
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Bun Linux x64 trial executable
+        if: runner.os == 'Linux'
+        run: |
+          nu scripts/cli.nu bin --runtime bun --targets linux-x64
+          apps/zcode-cli/packages/cli/dist/zcode-bun-linux-x64 __zcode-bun-assets-check
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          cp apps/zcode-cli/packages/cli/dist/zcode-bun-linux-x64 "$scratch/zcode"
+          mkdir "$scratch/home"
+          (
+            cd "$scratch"
+            export HOME="$scratch/home" XDG_CACHE_HOME="$scratch/home/.cache"
+            test "$(./zcode --version)" = "$VERSION"
+            ./zcode --help > /dev/null
+          )
+          nu scripts/cli.nu package --runtime bun --targets linux-x64 --version "$VERSION"
       - uses: actions/upload-artifact@v7
         with:
           name: zcode-cli-${{ matrix.os }}
@@ -112,7 +135,11 @@ jobs:
             upstream="${UPSTREAM} ${base}, not yet tagged upstream"
           fi
           cat > notes.md <<EOF
-          The ZCode CLI from ${upstream}, built as a single executable with Node and its assets inside, from this fork's \`${GITHUB_REF_NAME}\` branch (\`${GITHUB_SHA}\`) and its patches, which CLI.md describes.
+          The ZCode CLI from ${upstream}, built as self-contained executables with their runtime and assets inside, from this fork's \`${GITHUB_REF_NAME}\` branch (\`${GITHUB_SHA}\`) and its patches, which CLI.md describes.
+
+          Node SEA archives retain their existing names for all six platforms. The additional \`zcode-cli-${VERSION}-bun-linux-x64.tar.gz\` archive is the Bun Linux x64 trial; both archives contain a command named \`zcode\`. No installed Node or Bun is required.
+
+          This candidate includes production minification, lightweight plugin hosts and a native styled-text buffer-lifetime fix. Linux trial measurements showed lower process-tree memory and faster warm startup with Bun; long-session and wider-platform Bun validation remain pending.
 
           Verify downloads with the attached SHA256SUMS.
           EOF

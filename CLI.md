@@ -2,12 +2,12 @@
 
 zcode-cli is ZCode's CLI and TUI, built by [meop/ZCode](https://github.com/meop/ZCode), a fork of
 [zai-org/ZCode](https://github.com/zai-org/ZCode), as a single executable: one `zcode` binary with Node and every
-runtime asset inside, for every os and arch, released for each upstream ZCode release with custom patches for running
+runtime asset inside, with an additional Bun Linux x64 trial archive starting in rc.3, released for each upstream ZCode release with custom patches for running
 it on its own, without the desktop app.
 
 ## Status of 4.0.0
 
-Based on upstream tag `v4.0.0` (`a4b44451`), with `VERSION=4.0.0-rc.3` for the next release candidate.
+Based on upstream tag `v4.0.0` (`a4b44451`), with `VERSION=4.0.0-rc.3` for this release candidate.
 The working 3.18.2 standalone patch stack is carried forward. Upstream's MCP hot reload and workspace trust,
 new browser/runtime flags, ADB shell preparation, proportional compaction output reserve and credential-generation
 write guards are preserved. The configurable compaction ceiling caps the new upstream threshold.
@@ -23,7 +23,10 @@ after all six CI builds passed. It also records unresolved transcript/task/MCP c
 The [production runtime comparison](docs/cli-ports/4.0.0-production-runtime.md) records the subsequent standalone
 minification and dedicated plugin-host packaging changes, Linux memory/behavior checks, Bun feasibility probes and
 an observed native renderer crash in the rc.2 baseline. Other-platform runtime checks and a long authenticated memory
-soak remain untested locally. The new candidate is not yet published.
+soak remain untested locally. RC.3 adds the native styled-text lifetime fix and a separate Bun Linux x64 trial
+archive; see the [Bun comparison and distribution contract](docs/cli-ports/4.0.0-bun-runtime.md).
+Node remains the default for the six established platform archives. CI publishes the candidate from `cli/v4.0.0` as
+[`zcode-cli-v4.0.0-rc.3`](https://github.com/meop/ZCode/releases/tag/zcode-cli-v4.0.0-rc.3).
 
 ## Branches and releases
 
