@@ -5,7 +5,7 @@ import { createReadStream } from "node:fs";
 import { chmod, copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import { promisify } from "node:util";
@@ -82,6 +82,46 @@ const CERTIFICATE_SIZE = 0x20;
 const DATA_DIRECTORY_COUNT = 16;
 const PE_SIGNATURE = 0x00004550;
 const DOS_MAGIC = 0x5a4d;
+
+test("SEA entry compiles only the selected role and preserves CommonJS and dynamic imports", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "zcode-sea-entry-"));
+  try {
+    const source = await readFile(new URL("../scripts/sea-entry.cjs", import.meta.url), "utf8");
+    const entry = join(directory, "entry.cjs");
+    for (const plugin of [false, true]) {
+      const selected = plugin ? "zcode-plugin-host.cjs" : "zcode-main.cjs";
+      const program = `#!/usr/bin/env node\nexports.result = import('node:path').then(path => ({
+        role: ${JSON.stringify(selected)}, filename: __filename, dirname: __dirname,
+        argv: process.argv.slice(2), separator: path.sep,
+      }));`;
+      await writeFile(
+        entry,
+        `
+        const originalRequire = require;
+        const fixtureRequire = id => id === 'node:sea' ? {
+          getRawAsset(key) {
+            return new TextEncoder().encode(key === ${JSON.stringify(selected)} ? ${JSON.stringify(program)} : 'invalid @ javascript').buffer;
+          }
+        } : originalRequire(id);
+        new Function('require','exports','module','__filename','__dirname',${JSON.stringify(source)})(
+          fixtureRequire, exports, module, __filename, __dirname);
+        exports.result.then(value => process.stdout.write(JSON.stringify(value)));
+      `,
+      );
+      const argv = plugin ? ["__zcode-plugin-host", "plugin.mjs", "--", "value"] : ["--help"];
+      const { stdout } = await promisify(execFile)(process.execPath, [entry, ...argv]);
+      assert.deepEqual(JSON.parse(stdout), {
+        role: selected,
+        filename: entry,
+        dirname: directory,
+        argv,
+        separator: sep,
+      });
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("includes the production ZCode Built-in Provider Config as a SEA asset", async () => {
   const root = fileURLToPath(new URL("../../../../..", import.meta.url));

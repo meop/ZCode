@@ -60,6 +60,8 @@ def "main build" [] {
   # @zcode/shared has no build script; only tsc -b writes its dist, which the executable step needs
   step 'compile @zcode/shared'
   ^pnpm exec tsc -b packages/shared
+  step 'production CLI and dedicated plugin-host bundles'
+  ^pnpm --filter @zcode/cli exec node scripts/build.mjs --standalone
 }
 
 # the single executable for this host, or for the targets given; each lands in the CLI's dist

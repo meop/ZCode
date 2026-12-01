@@ -18,8 +18,12 @@ const cliRoot = resolve(import.meta.dirname, "..");
 const forbiddenEvaluation = "AGENT_ENTRY_EVALUATED";
 const processTimeoutMs = 10_000;
 
-for (const minify of [false, true]) {
-  test(`plugin host avoids Agent initialization in ${minify ? "desktop" : "Node"} bundles`, async () => {
+for (const { minify, pluginHostOnly, label } of [
+  { minify: false, pluginHostOnly: false, label: "Node" },
+  { minify: true, pluginHostOnly: false, label: "desktop" },
+  { minify: true, pluginHostOnly: true, label: "dedicated standalone" },
+]) {
+  test(`plugin host avoids Agent initialization in ${label} bundles`, async () => {
     const directory = await mkdtemp(join(tmpdir(), "zcode-plugin-entry-"));
     const outfile = join(directory, "zcode.cjs");
     const serverPath = join(directory, "server.mjs");
@@ -48,9 +52,10 @@ export async function main() {
   }));
 }`,
       );
-      await build({
+      const result = await build({
         alias: resolveBuildAliases(),
         bundle: true,
+        define: { __ZCODE_PLUGIN_HOST_ONLY__: String(pluginHostOnly) },
         entryPoints: [join(cliRoot, "src/main.ts")],
         external: resolveBuildExternal(),
         format: "cjs",
@@ -77,6 +82,13 @@ export async function main() {
           },
         ],
       });
+
+      if (pluginHostOnly) {
+        const emittedInputs = Object.values(result.metafile.outputs).flatMap((output) =>
+          Object.keys(output.inputs).map((input) => resolve(input)),
+        );
+        for (const path of blockedModules) assert.ok(!emittedInputs.includes(path), path);
+      }
 
       const { stdout, stderr } = await execFileAsync(
         process.execPath,
@@ -166,7 +178,12 @@ export async function main() {
       // 证明探针实际生效：普通命令仍进入业务分支，触发被注入的求值错误。
       await assert.rejects(
         execFileAsync(process.execPath, [outfile, "--version"], { timeout: processTimeoutMs }),
-        (error) => error.stderr.includes(forbiddenEvaluation),
+        (error) =>
+          error.stderr.includes(
+            pluginHostOnly
+              ? "Plugin-host bundle only accepts __zcode-plugin-host"
+              : forbiddenEvaluation,
+          ),
       );
     } finally {
       await rm(directory, { force: true, recursive: true });

@@ -7,7 +7,7 @@ it on its own, without the desktop app.
 
 ## Status of 4.0.0
 
-Based on upstream tag `v4.0.0` (`a4b44451`), with `VERSION=4.0.0-rc.2` for the current release candidate.
+Based on upstream tag `v4.0.0` (`a4b44451`), with `VERSION=4.0.0-rc.3` for the next release candidate.
 The working 3.18.2 standalone patch stack is carried forward. Upstream's MCP hot reload and workspace trust,
 new browser/runtime flags, ADB shell preparation, proportional compaction output reserve and credential-generation
 write guards are preserved. The configurable compaction ceiling caps the new upstream threshold.
@@ -20,7 +20,10 @@ The [active resource audit](docs/cli-ports/4.0.0-resource-audit.md) subsequently
 defects (plugin-name cache, empty subscription containers and retired watcher failures), requiring an expanded
 corrective stack, now published in [4.0.0-rc.2](https://github.com/meop/ZCode/releases/tag/zcode-cli-v4.0.0-rc.2)
 after all six CI builds passed. It also records unresolved transcript/task/MCP configuration history retention.
-Other-platform runtime checks and a long authenticated memory soak remain untested locally.
+The [production runtime comparison](docs/cli-ports/4.0.0-production-runtime.md) records the subsequent standalone
+minification and dedicated plugin-host packaging changes, Linux memory/behavior checks, Bun feasibility probes and
+an observed native renderer crash in the rc.2 baseline. Other-platform runtime checks and a long authenticated memory
+soak remain untested locally. The new candidate is not yet published.
 
 ## Branches and releases
 
