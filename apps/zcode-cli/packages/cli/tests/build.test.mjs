@@ -198,6 +198,14 @@ test("desktop agent builds minify the app-facing JS bundle", () => {
   });
 });
 
+test("standalone production builds minify both runtime roles without source maps", () => {
+  assert.deepEqual(resolveBuildOptions(["--standalone"]), {
+    minify: true,
+    sourcemap: false,
+    pluginHostBundle: true,
+  });
+});
+
 test("CLI bundle externalizes native koffi so esbuild does not parse platform .node files", () => {
   assert.ok(resolveBuildExternal().includes("koffi"));
 });
