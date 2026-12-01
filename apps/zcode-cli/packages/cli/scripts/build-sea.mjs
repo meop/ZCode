@@ -27,6 +27,7 @@ import { collectSeaRuntimeToolAssets } from "./sea-runtime-tool-assets.mjs";
 import { prepareSeaRuntimeToolAssets } from "./sea-runtime-tool-prepare.mjs";
 import { collectSeaPlaywrightAssets } from "./sea-playwright-assets.mjs";
 import { collectSeaProviderConfigAssets } from "./sea-provider-config-assets.mjs";
+import { buildCli, resolveBuildOptions } from "./build.mjs";
 
 export {
   adHocCodesignArgs,
@@ -183,6 +184,8 @@ const prepareSeaBlob = async (target) => {
     JSON.stringify(
       {
         assets: {
+          "zcode-main.cjs": resolve(dist, "zcode.cjs"),
+          "zcode-plugin-host.cjs": resolve(dist, "zcode-plugin-host.cjs"),
           ...tuiAssets,
           ...pluginAssets,
           ...bundledSkillAssets,
@@ -191,7 +194,7 @@ const prepareSeaBlob = async (target) => {
           ...providerConfigAssets,
         },
         disableExperimentalSEAWarning: true,
-        main: "dist/zcode.cjs",
+        main: "scripts/sea-entry.cjs",
         output: `dist/zcode-${target}.sea.blob`,
         useCodeCache: false,
         useSnapshot: false,
@@ -304,6 +307,9 @@ export const main = async (argv = process.argv.slice(2)) => {
   if (!postjectBin) {
     throw new Error("Missing postject. Run `pnpm install` before `pnpm sea`.");
   }
+
+  // 所有 SEA 入口共用生产构建，避免 pnpm sea 把调试 bundle 或过期插件宿主封进发行版。
+  await buildCli(resolveBuildOptions(["--standalone"]));
 
   const nodeVersion = process.versions.node;
   for (const target of options.targets) {

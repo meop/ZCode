@@ -1852,6 +1852,19 @@ test("filters the known SQLite experimental warning from stderr", () => {
   interceptor.restore();
 });
 
+test("filters the embedded bundle loader notice while preserving unrelated warnings", () => {
+  const stderr = createWriteStream();
+  const interceptor = interceptKnownRuntimeWarnings(stderr);
+  stderr.write(
+    "(node:42) ExperimentalWarning: vm.USE_MAIN_CONTEXT_DEFAULT_LOADER is an experimental feature and might change at any time\n",
+  );
+  stderr.write("(Use `zcode --trace-warnings ...` to show where the warning was created)\n");
+  stderr.write("(node:42) ExperimentalWarning: unrelated experimental API\n");
+  assert.equal(stderr.output(), "(node:42) ExperimentalWarning: unrelated experimental API\n");
+  assert.equal(interceptor.suppressedCount, 2);
+  interceptor.restore();
+});
+
 test("filters the known module.register deprecation warning from stderr", () => {
   const stderr = createWriteStream();
   const interceptor = interceptKnownRuntimeWarnings(stderr);

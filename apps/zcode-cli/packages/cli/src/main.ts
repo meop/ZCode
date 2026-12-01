@@ -15,6 +15,8 @@ import { isProtocolServerInvocation } from "./arguments.js";
 
 void main();
 
+declare const __ZCODE_PLUGIN_HOST_ONLY__: boolean;
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   // 存储模式也可运行在 Host Worker 中，不能修改整个 Host 的进程名称。
@@ -64,7 +66,12 @@ async function main(): Promise<void> {
   try {
     // Linux 独立 CLI 也运行在无 Secret Service 的服务器；只为尚未绑定来源的凭据目录
     // 开启私有文件回退，并且必须早于首次凭据读取。已绑定 OS 密钥及 Desktop 协议入口保持原规则。
-    if (process.platform === "linux" && !isProtocol && !isPluginHostInvocation(argv)) {
+    if (
+      !(typeof __ZCODE_PLUGIN_HOST_ONLY__ !== "undefined" && __ZCODE_PLUGIN_HOST_ONLY__) &&
+      process.platform === "linux" &&
+      !isProtocol &&
+      !isPluginHostInvocation(argv)
+    ) {
       // 凭据模块会求值 shared 根入口；插件宿主必须先分流，避免提前初始化 Agent 依赖。
       const { enablePrivateFileKeyFallback } = await import("@zcode/shared/credential-security");
       enablePrivateFileKeyFallback({ resetBoundStore: false });
@@ -84,25 +91,30 @@ async function main(): Promise<void> {
       process.exitCode = await runPluginHostCommand(context, argv.slice(1));
       return;
     }
-    if (argv[0] !== STORAGE_MIGRATION_COMMAND && !argv.includes("--prepare-storage")) {
-      const { prepareCliProviderRuntimeEnv } = await import("./provider-runtime-env.js");
-      Object.assign(
-        process.env,
-        await prepareCliProviderRuntimeEnv({
-          argv,
-          env: process.env,
-        }),
-      );
-    }
-    lifecycle?.signal.throwIfAborted();
-    const { run } = await import("./run.js");
-    lifecycle?.signal.throwIfAborted();
-    const exitCode = await run(context, {
-      protocolLifecycle: lifecycle,
-      protocolInput: lifecycle?.input,
-    });
+    // 专用插件构建必须在编译期移除 run/provider 依赖，仅跳过模块求值仍会保留整份源码。
+    if (typeof __ZCODE_PLUGIN_HOST_ONLY__ !== "undefined" && __ZCODE_PLUGIN_HOST_ONLY__) {
+      throw new Error("Plugin-host bundle only accepts __zcode-plugin-host");
+    } else {
+      if (argv[0] !== STORAGE_MIGRATION_COMMAND && !argv.includes("--prepare-storage")) {
+        const { prepareCliProviderRuntimeEnv } = await import("./provider-runtime-env.js");
+        Object.assign(
+          process.env,
+          await prepareCliProviderRuntimeEnv({
+            argv,
+            env: process.env,
+          }),
+        );
+      }
+      lifecycle?.signal.throwIfAborted();
+      const { run } = await import("./run.js");
+      lifecycle?.signal.throwIfAborted();
+      const exitCode = await run(context, {
+        protocolLifecycle: lifecycle,
+        protocolInput: lifecycle?.input,
+      });
 
-    process.exitCode = exitCode;
+      process.exitCode = exitCode;
+    }
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     stderr.write(`${message}\n`);

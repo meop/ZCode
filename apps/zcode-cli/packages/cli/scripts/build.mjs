@@ -142,13 +142,15 @@ export const readCliReleaseVersion = async ({ root = projectRoot } = {}) => {
 
 export const resolveBuildOptions = (args = [], env = process.env) => {
   const desktopAgent = args.includes(desktopAgentBuildFlag);
+  const standalone = args.includes("--standalone");
   const e2eCoverage = env.ZCODE_E2E_COVERAGE === "1";
 
   return {
     // desktop-agent 正常发布仍需压缩且不携带 map；E2E coverage
     // 专用构建必须保留原始符号和 source map，c8 才能回映到各 package 的 TS 源码。
-    minify: desktopAgent && !e2eCoverage,
-    sourcemap: e2eCoverage || !desktopAgent,
+    minify: (desktopAgent || standalone) && !e2eCoverage,
+    sourcemap: e2eCoverage || !(desktopAgent || standalone),
+    ...(standalone ? { pluginHostBundle: true } : {}),
   };
 };
 
@@ -175,6 +177,7 @@ export const buildCli = async ({
   rootDirectory = projectRoot,
   minify = false,
   sourcemap = true,
+  pluginHostBundle = false,
   env = process.env,
   version = readCliReleaseVersion({
     root: rootDirectory,
@@ -194,7 +197,7 @@ export const buildCli = async ({
     env,
   });
 
-  await build({
+  const buildOptions = {
     banner: {
       js: "#!/usr/bin/env node",
     },
@@ -203,6 +206,7 @@ export const buildCli = async ({
       __CLI_VERSION__: JSON.stringify(releaseVersion),
       __CLI_PACKAGE_VERSION__: JSON.stringify(cliVersion),
       __ZCODE_VERSION__: JSON.stringify(zcodeVersion),
+      __ZCODE_PLUGIN_HOST_ONLY__: "false",
     },
     entryPoints: [resolve(cliDirectory, "src/main.ts")],
     // Ink 7 and yoga-layout use top-level await, so the CJS CLI bundle loads the TUI
@@ -231,10 +235,22 @@ export const buildCli = async ({
     // 在两端都不会用到目标运行时不支持的语法/特性。
     target: "node22",
     alias: resolveBuildAliases({ cliDirectory, rootDirectory }),
-  });
+  };
+  await build(buildOptions);
+
+  if (pluginHostBundle) {
+    // 插件子进程不应解析整份 Agent；同一入口保留鉴权和生命周期，编译时删除业务分支。
+    await build({
+      ...buildOptions,
+      define: { ...buildOptions.define, __ZCODE_PLUGIN_HOST_ONLY__: "true" },
+      outfile: resolve(cliDirectory, "dist/zcode-plugin-host.cjs"),
+    });
+  }
 
   if (!sourcemap) {
     await rm(sourcemapFile, { force: true });
+    if (pluginHostBundle)
+      await rm(resolve(cliDirectory, "dist/zcode-plugin-host.cjs.map"), { force: true });
   }
 
   await chmod(outfile, executableFileMode);
