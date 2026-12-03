@@ -22,6 +22,7 @@ export async function createAppMcpConfigurationSource(input: {
   runtimeFeatures: AgentRuntimeConfig["runtimeFeatures"];
   pluginOutcome: PluginLoadOutcome;
   builtInMcpServers: Record<string, McpServerConfig>;
+  defaultMcpServers?: Record<string, McpServerConfig>;
   cliStorageRoot: string;
   workingDirectory: string;
   getNodeReplBrowserBroker?: () => NodeReplBrowserBroker | undefined;
@@ -57,10 +58,22 @@ export async function createAppMcpConfigurationSource(input: {
     defaultEnabledPlugins: new Set(DEFAULT_ENABLED_OFFICIAL_PLUGIN_IDS),
     logger: input.logger,
     prepare(servers, pluginServers, enabled) {
+      const configuredUrls = new Set(
+        Object.values({
+          ...pluginServers,
+          ...servers,
+          ...options.runtimeConfig?.mcp?.servers,
+        }).flatMap((config) => (config.type === "stdio" ? [] : [config.url])),
+      );
+      const defaults = Object.fromEntries(
+        Object.entries(input.defaultMcpServers ?? {}).filter(
+          ([, config]) => config.type === "stdio" || !configuredUrls.has(config.url),
+        ),
+      );
       const effective = resolveEffectiveMcpConfiguration({
         enabled,
         servers,
-        pluginServers,
+        pluginServers: { ...defaults, ...pluginServers },
         explicit: options.runtimeConfig?.mcp,
         builtInServers: input.builtInMcpServers,
         computerUse: input.runtimeFeatures?.computerUse === true,

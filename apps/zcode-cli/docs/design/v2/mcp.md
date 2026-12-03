@@ -322,3 +322,20 @@ subscribers. Releasing a failed registration, the final subscriber, or a session
 containers. Diagnostic subscription counts omit empty servers. Delayed settlement of a removed registration cannot
 recreate it or delete a newer registration with the same server/URI/subscriber identity. Wire subscribe/unsubscribe,
 connection-generation fences and shared-lease ownership keep their existing semantics.
+
+## Standalone Coding Plan services
+
+For an entitled Z.ai individual account in the standalone process registry, add built-in HTTP MCP defaults for
+`web-search-prime`, `web-reader` and `zread` at the documented api.z.ai endpoints. They use the existing signed-in
+account request-credential resolver, not copied keys or new subprocesses. Explicit user/project server definitions
+and disabled/global MCP settings retain precedence. GUI-injected MCP ports/official command hosts retain ownership.
+Credentials are resolved at request time, never placed in server configuration, files, URLs or logs. Attach them only
+to exact documented HTTPS origin/path pairs, reject redirects, preserve explicit Authorization headers, and use the
+existing account-scope/fingerprint rejection contract for one bounded 401 refresh. Logout/replaced identities must
+invalidate subsequent requests. Auth failures must not start unrelated MCP OAuth flows. Native WebSearch remains
+available for capable models; subscription search supplies models without that native capability.
+The CLI entry also supplies the shared resolved ZCODE_BASE_URL default so official image-search configuration can
+expand successfully. No new environment variable is introduced. Validate override precedence, account changes,
+redirection/credential isolation, cancellation, actual endpoint negotiation and session startup.
+
+Local validation: all 15 focused subscription/auth/configuration tests and five provider-environment tests pass. A disposable profile using the existing subscription login authenticated all three remote services; zread returned the public OpenTUI repository structure. The rebuilt Bun TUI connected all ten expected servers, including image search, without error events or additional child processes. The original profile was unchanged.

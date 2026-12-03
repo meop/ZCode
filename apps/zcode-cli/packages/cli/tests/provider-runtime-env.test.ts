@@ -32,9 +32,22 @@ test("preserves explicitly injected provider runtime paths", async () => {
   });
 
   assert.deepEqual(prepared, {
+    ZCODE_BASE_URL: "https://zcode.z.ai",
     [ZCODE_BUILTIN_PROVIDER_CONFIG_FILE_ENV]: "/injected/zcode-builtin.json",
     [ZCODE_PERSONAL_PROVIDER_CONFIG_FILE_ENV]: "/injected/personal.json",
   });
+});
+
+test("supplies plugin endpoint defaults without replacing an explicit origin", async () => {
+  const prepared = await prepareCliProviderRuntimeEnv({
+    argv: ["tui"],
+    env: {
+      [ZCODE_BUILTIN_PROVIDER_CONFIG_FILE_ENV]: "/injected/builtin.json",
+      [ZCODE_PERSONAL_PROVIDER_CONFIG_FILE_ENV]: "/injected/personal.json",
+      ZCODE_BASE_URL: "https://custom.example.test",
+    },
+  });
+  assert.equal(prepared.ZCODE_BASE_URL, "https://custom.example.test");
 });
 
 test("resolves the development ZCode Built-in Config and shared Personal Config", async () => {
