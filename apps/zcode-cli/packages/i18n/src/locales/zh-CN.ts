@@ -45,7 +45,7 @@ export const zhCN: ZCodeCopy = {
     从本次 prompt/TUI 的可用工具集中移除整个工具，不修改持久化配置。
     工具名用逗号或空格分隔，例如 "Bash Edit"。
     "Bash(git *)" 也会移除整个 Bash，不支持按命令内容匹配。
-  --toolsearch-mode <auto|native|local|off> ToolSearch 模式（默认 off，仅本次启动）
+  --toolsearch-mode <auto|native|local|off> ToolSearch 模式（默认 auto，仅本次启动）
   --total-tokens-reminder <on|off> --prompt、--target 与 TUI 的 token 预算提醒（默认 off，仅本次启动）
   --agent-always-background <on|off> --prompt、--target 与 TUI 的子代理总在后台运行（默认 on，仅本次启动）
   --force-mcs      对 Anthropic provider 强制启用 mid-conversation system 投影

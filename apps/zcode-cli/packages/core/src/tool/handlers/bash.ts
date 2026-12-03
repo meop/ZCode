@@ -88,7 +88,7 @@ import {
   type BashTimeoutPolicy,
 } from "../bash-timeout-policy.js";
 
-const MAX_INLINE_OUTPUT_BYTES = 30_000;
+const MAX_INLINE_OUTPUT_BYTES = 12_000;
 const MAX_RUNTIME_PERSISTED_OUTPUT_BYTES = 5 * 1024 * 1024 * 1024;
 const BASH_PROVIDER_DESCRIPTION = createBashProviderDescription({
   defaultTimeoutMs: DEFAULT_BASH_TIMEOUT_POLICY.defaultTimeoutMs,

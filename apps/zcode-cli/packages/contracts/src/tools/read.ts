@@ -18,7 +18,8 @@ export * from "./read-state.js";
 
 export const READ_MAX_FILE_SIZE_BYTES = 256 * 1024;
 export const READ_MAX_OUTPUT_TOKENS = 25_000;
-export const READ_DEFAULT_MAX_LINES = 2_000;
+export const READ_TEXT_MAX_OUTPUT_TOKENS = 8_000;
+export const READ_DEFAULT_MAX_LINES = 400;
 export const READ_IMAGE_MAX_BASE64_BYTES = 5 * 1024 * 1024;
 export const READ_IMAGE_TARGET_BYTES = Math.floor((READ_IMAGE_MAX_BASE64_BYTES * 3) / 4);
 export const READ_IMAGE_MAX_DIMENSION = 2000;
@@ -121,12 +122,14 @@ function coerceReadInput(input: unknown): unknown {
   }
   for (const key of ["offset", "limit", "length"]) {
     const value = next[key];
-    if (typeof value === "string" && /^[-+]?\d+(\.\d+)?$/.test(value.trim())) next[key] = Number(value);
+    if (typeof value === "string" && /^[-+]?\d+(\.\d+)?$/.test(value.trim()))
+      next[key] = Number(value);
   }
   if (isFiniteNumber(next.offset) && next.offset < 0) delete next.offset;
   if (isFiniteNumber(next.limit) && next.limit <= 0) delete next.limit;
   if ("length" in next) {
-    if (!("limit" in next) && isFiniteNumber(next.length) && next.length > 0) next.limit = next.length;
+    if (!("limit" in next) && isFiniteNumber(next.length) && next.length > 0)
+      next.limit = next.length;
     delete next.length;
   }
   return next;

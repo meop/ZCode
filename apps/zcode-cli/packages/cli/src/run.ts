@@ -473,7 +473,7 @@ export const run = async (ctx: RunContext, deps: RunDependencies = {}): Promise<
     outputFormat,
   );
   const parsedToolsearchMode = ToolSearchModeSchema.safeParse(
-    parsed.values["toolsearch-mode"] ?? "off",
+    parsed.values["toolsearch-mode"] ?? "auto",
   );
   if (!parsedToolsearchMode.success) {
     ctx.stderr.write("--toolsearch-mode must be one of auto, native, local, off.\n");
