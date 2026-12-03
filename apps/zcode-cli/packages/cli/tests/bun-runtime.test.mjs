@@ -8,7 +8,9 @@ import {
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { createRequire } from "node:module";
+import { Worker } from "node:worker_threads";
 
 test("Bun asset metadata does not load unrequested assets or accept inherited keys", () => {
   const requests = [];
@@ -134,5 +136,77 @@ test("Bun binary assets preserve exactly the requested bytes of pooled buffers",
     assert.deepEqual([...new Uint8Array(asset)], [1, 0, 255, 2]);
     new Uint8Array(asset)[0] = 0;
     assert.equal(backing[1], 1);
+  }
+});
+
+test("parser worker bridges parentPort even when a Web Worker postMessage exists", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "zcode-parser-transport-"));
+  const require = createRequire(import.meta.url);
+  const core = dirname(require.resolve("@mbears/opentui-core"));
+  const worker = new Worker(
+    `
+    const {parentPort, workerData} = require("node:worker_threads");
+    globalThis.postMessage = () => {};
+    import(require("node:url").pathToFileURL(workerData.entry).href)
+      .then(() => parentPort.postMessage({type:"READY"}));
+  `,
+    { eval: true, workerData: { entry: join(core, "parser.worker.js") } },
+  );
+  try {
+    const result = await new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("Parser transport did not answer INIT/highlight")),
+        3000,
+      );
+      worker.on("error", (error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+      worker.on("message", (message) => {
+        if (message.type === "READY") worker.postMessage({ type: "INIT", dataPath: directory });
+        if (message.type === "INIT_RESPONSE") {
+          if (message.error) {
+            clearTimeout(timer);
+            reject(new Error(message.error));
+            return;
+          }
+          for (const kind of ["markdown_inline", "markdown"])
+            worker.postMessage({
+              type: "ADD_FILETYPE_PARSER",
+              filetypeParser: {
+                filetype: kind,
+                wasm: join(core, "assets", kind, `tree-sitter-${kind}.wasm`),
+                queries: {
+                  highlights: [join(core, "assets", kind, "highlights.scm")],
+                  ...(kind === "markdown"
+                    ? { injections: [join(core, "assets", kind, "injections.scm")] }
+                    : {}),
+                },
+                ...(kind === "markdown"
+                  ? { injectionMapping: { nodeTypes: { inline: "markdown_inline" } } }
+                  : {}),
+              },
+            });
+          worker.postMessage({
+            type: "ONESHOT_HIGHLIGHT",
+            filetype: "markdown",
+            content: "# Heading\n\n**bold** and `code`\n",
+            messageId: "regression",
+          });
+        }
+        if (message.type === "ONESHOT_HIGHLIGHT_RESPONSE") {
+          clearTimeout(timer);
+          resolve(message);
+        }
+      });
+    });
+    assert.equal(result.error, undefined);
+    assert.equal(result.hasParser, true);
+    const scopes = result.highlights.map((highlight) => highlight[2]);
+    for (const scope of ["markup.heading.1", "markup.strong", "markup.raw", "conceal"])
+      assert.ok(scopes.includes(scope), scope);
+  } finally {
+    await worker.terminate();
+    await rm(directory, { recursive: true, force: true });
   }
 });
