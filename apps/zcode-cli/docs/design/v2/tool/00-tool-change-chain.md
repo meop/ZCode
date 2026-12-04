@@ -3032,3 +3032,8 @@ Standalone subscription MCP wiring: add the documented remote web-search-prime/w
 an entitled standalone Z.ai account. Tool discovery and invocation continue through the MCP port, existing permission
 checks, trace propagation and result budgets; do not add a second tool execution path. User overrides/disable settings
 win. Request-time credentials remain in the existing account resolver and are limited to the exact service endpoints.
+Standalone token efficiency: default CLI ToolSearch to local discovery so MCP schemas are loaded on demand without
+the experimental provider-native tool-search API. Explicit off/auto/native/local flags still win. Default text Read windows are 400 lines with
+an 8,000-token text-only cap, using existing truthful partial-view/read-state handling. Image/video/PDF budgets retain
+their existing limits. Bash inline output is capped at 12,000 bytes and larger output remains in the existing artifact
+path. Do not drop tool results from history or change execution, permission, cancellation or persistence semantics.

@@ -18,3 +18,7 @@ Tests compare both English and Chinese CLI help against all parser long/short fl
 and the shared TUI command registry; hook/plugin usage remains owned by its handler
 and is reused by root help. Command and argument formatting must describe actual
 behavior, including hooks trust, inspect operations, output formats and aliases.
+
+Standalone ToolSearch defaults to local MCP discovery, without opting into experimental provider-native tool-search
+APIs. Automatic/native selection remains explicit. `--toolsearch-mode off` restores eager schemas. This changes exposure only, not tool execution
+or permissions. Document smaller Read/Bash previews in their tool contracts; complete output remains retrievable.

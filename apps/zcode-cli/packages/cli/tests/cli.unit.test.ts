@@ -6842,7 +6842,7 @@ test("headless rollout-off diagnostics preserve the runtime feature-disabled rea
 });
 
 for (const mode of [undefined, "off", "auto", "local"] as const) {
-  test(`passes ToolSearch mode ${mode ?? "default off"} into prompt runtime`, async () => {
+  test(`passes ToolSearch mode ${mode ?? "default local"} into prompt runtime`, async () => {
     let observed = false;
     const ctx = createContext([...(mode ? ["--toolsearch-mode", mode] : []), "--prompt", "hello"]);
     const deps = createPromptDeps();
@@ -6851,7 +6851,7 @@ for (const mode of [undefined, "off", "auto", "local"] as const) {
       ...deps,
       createZCodeApp: (options) => {
         observed = true;
-        assert.deepEqual((options?.runtimeConfig as any)?.toolSearch, { mode: mode ?? "off" });
+        assert.deepEqual((options?.runtimeConfig as any)?.toolSearch, { mode: mode ?? "local" });
         return original!(options);
       },
     });
