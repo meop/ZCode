@@ -192,14 +192,32 @@ describe("sandbox security — realm boundary: stack overflow at the transport",
     // 曾经：在栈将满时调用宿主函数，栈溢出的 RangeError 生成于外层 realm。
     // 这条直接驱动 childMain 而不走真子进程：溢出也可能落在真 stdout 管道流的内部，把流写坏，
     // run 于是以 interrupted 告终（脚本只坑了自己，不泄漏任何东西），结果就读不回来了。
-    // 这里换成最简的 stdout，让探针结果稳定回传。
+    // 使用不碰真实管道的可控宿主调用链，让探针结果稳定回传。
     const lines: string[] = [];
+    // 引擎在捕获溢出后留下的栈余量不同；给宿主传输保留真实调用帧，确保 Bun 也触发边界，
+    // 而非把 transportThrows=0 的空探针算作通过。正常 complete 写入时已退出深递归。
+    let write = (chunk: string) => {
+      lines.push(chunk);
+    };
+    let transportFrames = 0;
+    for (let i = 0; i < 1024; i++) {
+      const next = write;
+      write = (chunk: string) => {
+        transportFrames++;
+        // finally 阻止 JavaScriptCore 把整个宿主探针链做尾调用消除。
+        try {
+          next(chunk);
+        } finally {
+          transportFrames--;
+        }
+      };
+    }
     await childMain({
       vm,
       createInterface,
       stdin: new PassThrough(),
       stdout: {
-        write: (chunk: string) => lines.push(chunk),
+        write,
       },
       streamsBootstrap: CELL_STREAMS_BOOTSTRAP,
       payload: {
@@ -226,7 +244,12 @@ describe("sandbox security — realm boundary: stack overflow at the transport",
           return { probes, hits, transportThrows };`,
       },
     });
-    const complete = JSON.parse(lines.at(-1) ?? "null") as { kind: string; ok: boolean; value: unknown };
+    expect(transportFrames).toBe(0);
+    const complete = JSON.parse(lines.at(-1) ?? "null") as {
+      kind: string;
+      ok: boolean;
+      value: unknown;
+    };
     expect(complete).toMatchObject({ kind: "complete", ok: true });
     const value = complete.value as { probes: number; hits: number; transportThrows: number };
     expect(value.probes).toBe(64);
