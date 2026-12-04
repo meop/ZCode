@@ -407,12 +407,20 @@ describe("e2e — Promise.race with a losing in-flight ask", () => {
       "return winner;",
     ].join("\n");
 
+    // 胜者应在败者已准入后结算；不能依赖两个请求恰好落在同一 stdout chunk。
+    const admitted = new Set<string>();
+    const ready = Promise.withResolvers<void>();
     const { settlement, journal, driver } = await runScript(script, {
+      onStartAsk: (instance) => {
+        admitted.add(instance.siteId);
+        if (admitted.size === 2) ready.resolve();
+      },
       asks: {
         // ask<string> 是 untyped（末轮文本即结果）：胜者以 turn-end 文本结算。
         "ask#1": () => ({
           type: "text",
           finalText: "won",
+          after: ready.promise,
           stats: { tokens: 5, toolCalls: 0, turns: 1 },
         }),
         // 败者：无任何动作——ask 永远悬着，模拟一个仍在跑的慢 turn。

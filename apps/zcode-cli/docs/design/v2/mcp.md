@@ -345,3 +345,5 @@ expand successfully. No new environment variable is introduced. Validate overrid
 redirection/credential isolation, cancellation, actual endpoint negotiation and session startup.
 
 Local validation: all 15 focused subscription/auth/configuration tests and five provider-environment tests pass. A disposable profile using the existing subscription login authenticated all three remote services; zread returned the public OpenTUI repository structure. The rebuilt Bun TUI connected all ten expected servers, including image search, without error events or additional child processes. The original profile was unchanged.
+
+CLI tests that inject a fake app must also inject custom-command discovery when exercising TUI startup. Real discovery prepares official plugins and rewrites their cached MCP launch manifests; it must not run against the operator's profile from a test process. The cwd regression verifies discovery receives the selected workspace without invoking the real bootstrap path.
