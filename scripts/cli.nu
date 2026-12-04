@@ -29,7 +29,11 @@ def host-target []: nothing -> string {
 }
 
 # the file upstream's build-sea.mjs writes for a target
-def binary-name [target: string]: nothing -> string {
+def binary-name [target: string, runtime: string = "node"]: nothing -> string {
+  if $runtime == "bun" {
+    let ext = if ($target | str starts-with "win-") { ".exe" } else { "" }
+    return $"zcode-bun-($target)($ext)"
+  }
   let parts = $target | split row '-'
   if $parts.0 == 'win' { $"zcode-windows-($parts.1).exe" } else { $"zcode-($target)" }
 }
@@ -39,6 +43,11 @@ def targets-from [targets?: string, all: bool = false]: nothing -> list<string> 
   let bad = $want | where $it not-in $all_targets
   if ($bad | is-not-empty) { error make {msg: $"unknown targets: ($bad | str join ', ')"} }
   $want
+}
+
+def checked-runtime [runtime: string]: nothing -> string {
+  if $runtime not-in [node bun] { error make {msg: $"unknown runtime: ($runtime); choose node or bun"} }
+  $runtime
 }
 
 def step [msg: string] { print $"==> ($msg)" }
@@ -66,33 +75,42 @@ def "main build" [] {
 
 # the single executable for this host, or for the targets given; each lands in the CLI's dist
 def "main bin" [
+  --runtime: string = "node" # node SEA (default), or the opt-in Bun executable
   --targets: string # comma separated, from: darwin-arm64 darwin-x64 linux-arm64 linux-x64 win-arm64 win-x64
   --all # every target
 ] {
   let want = targets-from $targets $all
-  step $"executable for ($want | str join ', ')"
+  let runtime = checked-runtime $runtime
+  step $"($runtime) executable for ($want | str join ', ')"
   cd $cli
-  ^pnpm exec node scripts/build-sea.mjs --targets ($want | str join ',')
-  $want | each {|t| $cli | path join dist (binary-name $t) } | each {|f| print $"    ($f)" } | ignore
+  if $runtime == "bun" {
+    for t in $want { ^pnpm exec node scripts/build-bun.mjs --target $t }
+  } else {
+    ^pnpm exec node scripts/build-sea.mjs --targets ($want | str join ',')
+  }
+  $want | each {|t| $cli | path join dist (binary-name $t $runtime) } | each {|f| print $"    ($f)" } | ignore
 }
 
 # each built target as a release archive in the CLI's dist/release: zcode-cli-<version>-<os>-<arch>.tar.gz holding
 # zcode, or .zip holding zcode.exe for windows
 def "main package" [
+  --runtime: string = "node" # Bun archives add -bun before the platform; Node names stay compatible
   --targets: string # comma separated; this host's target when neither this nor --all is given
   --all # every target
   --version: string # in the archive names; VERSION's when not given
 ] {
   let want = targets-from $targets $all
+  let runtime = checked-runtime $runtime
+  let suffix = if $runtime == "bun" { "-bun" } else { "" }
   let ver = if $version != null { $version } else { open --raw ($root | path join VERSION) | str trim }
   let out = $cli | path join dist release
   mkdir $out
   for t in $want {
-    let src = $cli | path join dist (binary-name $t)
+    let src = $cli | path join dist (binary-name $t $runtime)
     if not ($src | path exists) { error make {msg: $"no binary at ($src); run bin first"} }
     let parts = $t | split row '-'
     let os = if $parts.0 == 'win' { 'windows' } else { $parts.0 }
-    let name = $"zcode-cli-($ver)-($os)-($parts.1)"
+    let name = $"zcode-cli-($ver)($suffix)-($os)-($parts.1)"
     let stage = $out | path join $name
     rm --recursive --force $stage
     mkdir $stage
