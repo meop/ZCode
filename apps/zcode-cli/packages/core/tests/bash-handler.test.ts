@@ -379,8 +379,8 @@ describe("bashHandler", () => {
     });
     expect(capturedRequest?.timeoutMs).toBe(123);
     expect(capturedRequest?.outputLimit).toEqual({
-      maxInlineBytes: 30_000,
-      maxBufferBytes: 30_000,
+      maxInlineBytes: 12_000,
+      maxBufferBytes: 12_000,
       maxPersistedBytes: 5 * 1024 * 1024 * 1024,
       persistOutput: "on_truncate",
     });
@@ -1593,8 +1593,8 @@ describe("bashHandler", () => {
     expect(capturedMode).toBe("explicit");
     expect(capturedRequest?.timeoutMs).toBe(120_000);
     expect(capturedRequest?.outputLimit).toEqual({
-      maxInlineBytes: 30_000,
-      maxBufferBytes: 30_000,
+      maxInlineBytes: 12_000,
+      maxBufferBytes: 12_000,
       maxPersistedBytes: 5 * 1024 * 1024 * 1024,
       persistOutput: "always",
     });

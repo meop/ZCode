@@ -478,7 +478,8 @@ export const run = async (ctx: RunContext, deps: RunDependencies = {}): Promise<
     outputFormat,
   );
   const parsedToolsearchMode = ToolSearchModeSchema.safeParse(
-    parsed.values["toolsearch-mode"] ?? "off",
+    // 原生 ToolSearch 使用实验 API；默认本地发现，保留 schema 节省且不自动加入 beta。
+    parsed.values["toolsearch-mode"] ?? "local",
   );
   if (!parsedToolsearchMode.success) {
     ctx.stderr.write("--toolsearch-mode must be one of auto, native, local, off.\n");

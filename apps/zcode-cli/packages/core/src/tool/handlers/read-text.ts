@@ -1,7 +1,8 @@
 import {
   CoreErrorType,
   READ_MAX_FILE_SIZE_BYTES,
-  READ_MAX_OUTPUT_TOKENS,
+  READ_TEXT_MAX_OUTPUT_TOKENS,
+  READ_DEFAULT_MAX_LINES,
   createCoreError,
   dropTrailingHighSurrogate,
   type FileSystemPort,
@@ -54,7 +55,7 @@ export async function readTextFileForModel({
     {
       path: filePath,
       offsetLine: toRangeOffsetLine(offset),
-      limitLines: limit,
+      limitLines: limit ?? READ_DEFAULT_MAX_LINES,
       maxBytes: limitProvided ? undefined : READ_MAX_FILE_SIZE_BYTES,
       trace,
     },
@@ -64,6 +65,7 @@ export async function readTextFileForModel({
 
   return readTextRangeResultToOutput({
     allowPartialFallback: allowPartialFallback ?? isInitialWholeFileRead(offset, limit),
+    defaultWindow: !limitProvided,
     filePath,
     offset,
     read,
@@ -135,17 +137,19 @@ function isInitialWholeFileRead(offset: number | undefined, limit: number | unde
 
 function readTextRangeResultToOutput({
   allowPartialFallback,
+  defaultWindow,
   filePath,
   offset,
   read,
 }: {
   allowPartialFallback: boolean;
+  defaultWindow: boolean;
   filePath: string;
   offset?: number;
   read: FileSystemReadTextRangeResult;
 }): ReadTextOutput {
   const tokenCount = estimateTokens(read.content);
-  if (tokenCount > READ_MAX_OUTPUT_TOKENS) {
+  if (tokenCount > READ_TEXT_MAX_OUTPUT_TOKENS) {
     if (!allowPartialFallback) {
       throwReadOutputTokenBudgetError(tokenCount, filePath);
     }
@@ -154,7 +158,7 @@ function readTextRangeResultToOutput({
     throwReadOutputTokenBudgetError(tokenCount, filePath);
   }
 
-  return normalizeReadTextOutput({
+  const output = normalizeReadTextOutput({
     type: "text",
     filePath,
     content: read.content,
@@ -163,8 +167,14 @@ function readTextRangeResultToOutput({
     totalLines: read.totalLines,
     sizeBytes: read.sizeBytes,
     bytesRead: read.bytesRead,
-    truncated: read.truncated,
+    truncated:
+      read.truncated || (defaultWindow && read.startLine + read.lineCount - 1 < read.totalLines),
   });
+  if (defaultWindow && output.truncated && output.numLines > 0) {
+    // 未传 limit 的普通读取也必须分页；提示和 read-state 必须描述模型真正收到的范围。
+    output.partialViewNotice = `[Partial view — ${filePath}: showing lines ${output.startLine}-${output.startLine + output.numLines - 1} of ${output.totalLines} total. Call Read with offset=${output.startLine + output.numLines} limit=${READ_DEFAULT_MAX_LINES} for the next page, or Grep to locate a section.]`;
+  }
+  return output;
 }
 
 function normalizeReadTextOutput(output: ReadTextOutput): ReadTextOutput {
@@ -197,13 +207,13 @@ function createTokenCapPartialView(
   const charsPerToken = Math.max(0.5, content.length / tokenCount);
   // 平均密度只用于估算初始长度；是否放得进上限与整文件判定用同一估算。
   // 按平均密度判定时，前段比全文更密（例如前段中文多）的部分视图会超过上限。
-  const fits = (text: string) => estimateTokens(text) <= READ_MAX_OUTPUT_TOKENS;
+  const fits = (text: string) => estimateTokens(text) <= READ_TEXT_MAX_OUTPUT_TOKENS;
   let lineCount = Math.max(
     1,
     Math.min(
       lines.length,
       Math.floor(
-        ((lines.length * READ_MAX_OUTPUT_TOKENS) / tokenCount) * READ_PARTIAL_VIEW_FIT_RATIO,
+        ((lines.length * READ_TEXT_MAX_OUTPUT_TOKENS) / tokenCount) * READ_PARTIAL_VIEW_FIT_RATIO,
       ),
     ),
   );
@@ -218,7 +228,7 @@ function createTokenCapPartialView(
   if (!fits(view) || view.trim() === "") {
     let charCount = Math.max(
       1,
-      Math.floor(READ_MAX_OUTPUT_TOKENS * charsPerToken * READ_PARTIAL_VIEW_FIT_RATIO),
+      Math.floor(READ_TEXT_MAX_OUTPUT_TOKENS * charsPerToken * READ_PARTIAL_VIEW_FIT_RATIO),
     );
     for (let step = 0; step < READ_PARTIAL_VIEW_SHRINK_STEPS; step++) {
       view = content.slice(0, charCount);
@@ -234,7 +244,7 @@ function createTokenCapPartialView(
   const shownLines = byCharacters ? view.split("\n").length : lineCount;
   // 修复原因：提示固定写 "lines 1-N"，视图不从第 1 行开始时行号和下一页 offset 都错。
   const lastShownLine = read.startLine + shownLines - 1;
-  const tokens = `${tokenCount} tokens, cap ${READ_MAX_OUTPUT_TOKENS}`;
+  const tokens = `${tokenCount} tokens, cap ${READ_TEXT_MAX_OUTPUT_TOKENS}`;
   const partialViewNotice =
     !byCharacters && lastShownLine < read.totalLines
       ? `${READ_TRUNCATION_BANNER_PREFIX}${filePath}: showing lines ${read.startLine}-${lastShownLine} of ${read.totalLines} total (${tokens}). Call ${READ_TOOL_NAME} with offset=${lastShownLine + 1} limit=${shownLines} for the next page, or ${SEARCH_TOOL_NAME} to find a specific section. Do NOT answer from this page alone if the answer may be further in the file.]`
@@ -255,12 +265,12 @@ function createTokenCapPartialView(
 function throwReadOutputTokenBudgetError(tokenCount: number, filePath: string): never {
   throw createCoreError(
     CoreErrorType.ToolExecutionFailed,
-    `File content (${tokenCount} tokens) exceeds maximum allowed tokens (${READ_MAX_OUTPUT_TOKENS}). Use offset and limit parameters to read specific portions of the file, or search for specific content instead of reading the whole file.`,
+    `File content (${tokenCount} tokens) exceeds maximum allowed tokens (${READ_TEXT_MAX_OUTPUT_TOKENS}). Use offset and limit parameters to read specific portions of the file, or search for specific content instead of reading the whole file.`,
     {
       context: {
         code: READ_OUTPUT_TOO_MANY_TOKENS_CODE,
         filePath,
-        maxTokens: READ_MAX_OUTPUT_TOKENS,
+        maxTokens: READ_TEXT_MAX_OUTPUT_TOKENS,
         tokenCount,
       },
       recoverable: true,
