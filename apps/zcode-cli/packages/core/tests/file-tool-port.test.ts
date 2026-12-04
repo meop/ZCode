@@ -6,6 +6,8 @@ import {
   READ_IMAGE_MAX_INPUT_BYTES,
   READ_IMAGE_TARGET_BYTES,
   READ_MAX_OUTPUT_TOKENS,
+  READ_TEXT_MAX_OUTPUT_TOKENS,
+  READ_DEFAULT_MAX_LINES,
   createImageProcessorError,
   createFileSystemError,
   type FileSystemLineEndings,
@@ -51,6 +53,30 @@ const projectFilePath = join(projectRoot, "src", "file.txt");
 const outsidePath = join(resolve("/tmp"), "outside.txt");
 
 describe("file tool handlers", () => {
+  it("bounds an omitted limit and keeps the next page readable", async () => {
+    const fs = createMemoryFileSystem({
+      [filePath]: Array.from({ length: 3000 }, (_, i) => `line-${i + 1}`).join("\n"),
+    });
+    const context = contextWith(fs);
+    const first = await readHandler({ file_path: filePath }, context);
+    expect(first).toMatchObject({
+      type: "text",
+      numLines: READ_DEFAULT_MAX_LINES,
+      totalLines: 3000,
+      truncated: true,
+    });
+    expect(first.partialViewNotice).toContain(`offset=${READ_DEFAULT_MAX_LINES + 1}`);
+    expect(first.content).not.toContain(`line-${READ_DEFAULT_MAX_LINES + 1}`);
+    const next = await readHandler(
+      { file_path: filePath, offset: READ_DEFAULT_MAX_LINES + 1, limit: 2 },
+      context,
+    );
+    expect(next).toMatchObject({
+      type: "text",
+      content: `line-${READ_DEFAULT_MAX_LINES + 1}\nline-${READ_DEFAULT_MAX_LINES + 2}`,
+    });
+  });
+
   it("reads text through FileSystemPort and applies visible line ranges", async () => {
     const fs = createMemoryFileSystem({
       [filePath]: "one\ntwo\nthree\n",
@@ -162,11 +188,11 @@ describe("file tool handlers", () => {
       ),
     ).rejects.toMatchObject({
       type: "tool_execution_failed",
-      message: expect.stringContaining("maximum allowed tokens (25000)"),
+      message: expect.stringContaining(`maximum allowed tokens (${READ_TEXT_MAX_OUTPUT_TOKENS})`),
       context: {
         code: "read_output_too_many_tokens",
         filePath,
-        maxTokens: 25_000,
+        maxTokens: READ_TEXT_MAX_OUTPUT_TOKENS,
       },
     });
   });
@@ -196,13 +222,17 @@ describe("file tool handlers", () => {
       truncatedByTokenCap: true,
     });
     const banner = new RegExp(
-      `^\\[Truncated: PARTIAL view — ${filePath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: showing lines 1-(\\d+) of 1800 total \\((\\d+) tokens, cap 25000\\)\\. Call Read with offset=(\\d+) limit=(\\d+) for the next page, or Grep to find a specific section\\. Do NOT answer from this page alone if the answer may be further in the file\\.\\]$`,
+      `^\\[Truncated: PARTIAL view — ${filePath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: showing lines 1-(\\d+) of 1800 total \\((\\d+) tokens, cap ${READ_TEXT_MAX_OUTPUT_TOKENS}\\)\\. Call Read with offset=(\\d+) limit=(\\d+) for the next page, or Grep to find a specific section\\. Do NOT answer from this page alone if the answer may be further in the file\\.\\]$`,
     ).exec(output.partialViewNotice ?? "");
     expect(banner).not.toBeNull();
     const [, shown, tokens, nextOffset, pageLimit] = banner!.map(Number);
     // 保留行数按 行数 × 上限 / 全文 token × 0.85 估算，下一页从其后一行开始，页长相同。
     expect(output.numLines).toBe(shown);
-    expect(shown).toBe(Math.floor(((1800 * 25_000) / tokens!) * 0.85));
+    expect(shown).toBe(
+      Math.floor(
+        ((Math.min(1800, READ_DEFAULT_MAX_LINES) * READ_TEXT_MAX_OUTPUT_TOKENS) / tokens!) * 0.85,
+      ),
+    );
     expect(nextOffset).toBe(shown! + 1);
     expect(pageLimit).toBe(shown);
 
@@ -219,7 +249,7 @@ describe("file tool handlers", () => {
       ...Array.from({ length: 400 }, () => "汉".repeat(100)),
       ...Array.from({ length: 1000 }, () => "x".repeat(120)),
     ].join("\n");
-    expect(estimateTokens(content)).toBeGreaterThan(25_000);
+    expect(estimateTokens(content)).toBeGreaterThan(READ_TEXT_MAX_OUTPUT_TOKENS);
     const fs = createMemoryFileSystem({ [filePath]: content });
 
     const output = await readHandler({ file_path: filePath }, contextWith(fs));
@@ -227,7 +257,7 @@ describe("file tool handlers", () => {
     // 前段比全文平均更密时，部分视图仍不能超过上限。
     expect(output).toMatchObject({ type: "text", truncatedByTokenCap: true });
     expect(output.partialViewNotice).toContain(`showing lines 1-${output.numLines} of 1400 total`);
-    expect(estimateTokens(output.content)).toBeLessThanOrEqual(25_000);
+    expect(estimateTokens(output.content)).toBeLessThanOrEqual(READ_TEXT_MAX_OUTPUT_TOKENS);
   });
 
   it("numbers a partial view from the requested start line", async () => {
