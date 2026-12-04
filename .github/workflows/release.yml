@@ -52,7 +52,8 @@ jobs:
 
   build:
     needs: version
-    if: needs.version.outputs.release == 'true'
+    # Manual dispatch also validates an already published version; release below still skips it.
+    if: needs.version.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -79,8 +80,14 @@ jobs:
         run: npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
       - run: nu scripts/cli.nu deps
       - run: nu scripts/cli.nu build
+      - name: Carried CLI behavior regressions
+        if: runner.os == 'Linux'
+        run: |
+          git fetch --no-tags --depth=1 origin "$(node -p "require('./scripts/cli-acceptance.json').upstreamBase")"
+          node scripts/cli-acceptance.mjs
       - name: Packaging regression tests
-        run: pnpm exec node --test scripts/test/cli-packaging.test.mjs apps/zcode-cli/packages/cli/tests/bun-runtime.test.mjs
+        if: runner.os != 'Linux'
+        run: pnpm exec node --test scripts/test/cli-packaging.test.mjs scripts/test/cli-acceptance.test.mjs scripts/test/cli-runtime-bench.test.mjs apps/zcode-cli/packages/cli/tests/bun-runtime.test.mjs
       - run: nu scripts/cli.nu bin --targets ${{ matrix.targets }}
       - run: nu scripts/cli.nu package --targets ${{ matrix.targets }} --version "$VERSION"
       - uses: oven-sh/setup-bun@v2
@@ -102,7 +109,16 @@ jobs:
             test "$(./zcode --version)" = "$VERSION"
             ./zcode --help > /dev/null
           )
+          node scripts/cli-acceptance.mjs --phase packaged \
+            --binary apps/zcode-cli/packages/cli/dist/zcode-bun-linux-x64 --soak-seconds 60
           nu scripts/cli.nu package --runtime bun --targets linux-x64 --version "$VERSION"
+      - name: Acceptance evidence
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: cli-acceptance-evidence
+          path: dist/cli-acceptance/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: zcode-cli-${{ matrix.os }}

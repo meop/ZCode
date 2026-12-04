@@ -33,9 +33,16 @@ describe("provider stop 过界", () => {
       'return "done";',
     ].join("\n");
 
+    // Bun/Node 可把两行请求分到不同 IO tick；先确认两个 ask 都在飞，再触发 provider stop。
+    const admitted = new Set<string>();
+    const ready = Promise.withResolvers<void>();
     const { settlement, journal, driver } = await runScript(script, {
+      onStartAsk: (instance) => {
+        admitted.add(instance.siteId);
+        if (admitted.size === 2) ready.resolve();
+      },
       asks: {
-        "ask#1": () => ({ type: "stop-run", error: PROVIDER_STOP }),
+        "ask#1": () => ({ type: "stop-run", error: PROVIDER_STOP, after: ready.promise }),
         // 兄弟 ask 永不应答：只有 run 级 abort 能把它收掉。
         "ask#2": () => [],
       },
