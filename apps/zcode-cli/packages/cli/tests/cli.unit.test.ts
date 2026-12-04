@@ -1,3 +1,4 @@
+import "../../../../../scripts/cli-test-profile.mjs";
 import { formatCliHelp } from "../src/help.js";
 import { CLI_ARGUMENT_OPTIONS } from "../src/arguments.js";
 import { BUILTIN_ZCODE_SLASH_COMMAND_HELP_ENTRIES } from "@zcode/shared";

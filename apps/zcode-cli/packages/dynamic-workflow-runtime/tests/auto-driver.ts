@@ -28,7 +28,7 @@ import type {
 import { refToString } from "@zcode/dynamic-workflow";
 
 /** 单次 ask 派发后，driver 代"模型"要做的一步动作。 */
-export type AskAction =
+type ScriptedAskAction =
   /**
    * `delayMs`：这一步不在微任务上、而是在真定时器之后才执行。给「谁先结算」承重的测试用：两个
    * 请求行可能落在子进程 stdout 的两个 chunk 里、被父进程在两个 tick 里准入，此时「多一个来回
@@ -39,6 +39,11 @@ export type AskAction =
   | { type: "fail"; error: WorkflowError }
   /** 确定性模型侧错误：driver 不结算节点，经 `stopRun` 让整个 run 停下（ProviderStop）。 */
   | { type: "stop-run"; error: WorkflowError };
+
+export type AskAction = ScriptedAskAction & {
+  /** 等待显式测试前提（例如两个请求都已准入）；stdout 分块不能充当并发屏障。 */
+  after?: Promise<void>;
+};
 
 /** 某 ask 站点的应答器：据实例/消息给出一步或一串动作（串用于 repair/nudge 序列）。 */
 export type AskResponder = (ctx: { instance: InstanceRef; message: AskMessage }) => AskAction | AskAction[];
@@ -141,7 +146,7 @@ export class AutoDriver implements WorkflowDriver {
       if (delayMs === undefined) queueMicrotask(fn);
       else setTimeout(fn, delayMs);
     };
-    schedule(() => {
+    const report = (): void => {
       const sink = this.sink;
       if (sink === undefined) throw new Error("AutoDriver: sink 未 attach");
       if (action.type !== "fail" && action.type !== "stop-run" && action.stats !== undefined)
@@ -160,7 +165,9 @@ export class AutoDriver implements WorkflowDriver {
           sink.stopRun(action.error);
           return;
       }
-    });
+    };
+    if (action.after === undefined) schedule(report);
+    else void action.after.then(() => schedule(report));
   }
 
   // ——————————————————————————————— 断言辅助 ———————————————————————————————

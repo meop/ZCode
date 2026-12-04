@@ -51,6 +51,8 @@ const fakeProjection = {
 
 const createPromptDeps = (): RunDependencies => ({
   createZCodeApp: () => createPromptApp(),
+  // 启动元数据也会发现自定义命令；漏注入会把真实插件缓存的 MCP 入口改成测试进程。
+  listCustomCommands: async () => ({ commands: [], diagnostics: [], totalDiscovered: 0 }),
   loadDotenv: () => ({
     keys: [],
     loaded: false,
@@ -174,6 +176,7 @@ test("uses --cwd when resolving latest sessions for --continue", async () => {
 test("passes --cwd into TUI app, skills, and session listing", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "zcode-cli-tui-cwd-"));
   const ctx = createContext(["--cwd", cwd, "tui"]);
+  let customCommandsListed = false;
 
   try {
     const exitCode = await run(ctx, {
@@ -186,6 +189,11 @@ test("passes --cwd into TUI app, skills, and session listing", async () => {
       listSessions: async (options) => {
         assert.equal(options.directory, cwd);
         return [] as never;
+      },
+      listCustomCommands: async (options) => {
+        customCommandsListed = true;
+        assert.equal(options.workingDirectory, cwd);
+        return { commands: [], diagnostics: [], totalDiscovered: 0 };
       },
       listSkills: async (options) => {
         assert.equal(options.workingDirectory, cwd);
@@ -207,6 +215,7 @@ test("passes --cwd into TUI app, skills, and session listing", async () => {
     });
 
     assert.equal(exitCode, 0);
+    assert.equal(customCommandsListed, true);
     assert.equal(ctx.stderr.output(), "");
   } finally {
     await rm(cwd, { force: true, recursive: true });
