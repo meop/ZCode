@@ -253,3 +253,66 @@ it("sessions in one process share the injected configuration source registry", a
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("subscription defaults preserve overrides, duplicate URLs, and the global MCP switch", async () => {
+  const root = await mkdtemp(join(tmpdir(), "subscription-mcp-precedence-"));
+  const user = join(root, "user.json");
+  await writeFile(
+    user,
+    JSON.stringify({
+      features: { mcp: false },
+      mcp: {
+        servers: {
+          zread: { type: "http", url: "https://custom.example.test/mcp", enabled: false },
+          customSearch: {
+            type: "http",
+            url: "https://api.z.ai/api/mcp/web_search_prime/mcp",
+            headers: { Authorization: "Bearer explicit" },
+          },
+        },
+      },
+    }),
+  );
+  const source = await createAppMcpConfigurationSource({
+    options: { pluginStorageRoot: join(root, "plugins") },
+    configResult: { sources: { user: { path: user } } } as ConfigResult,
+    runtimeFeatures: {},
+    pluginOutcome: { plugins: [] } as unknown as PluginLoadOutcome,
+    builtInMcpServers: {},
+    defaultMcpServers: {
+      zread: {
+        type: "http",
+        url: "https://api.z.ai/api/mcp/zread/mcp",
+        source: { kind: "builtin" },
+      },
+      "web-search-prime": {
+        type: "http",
+        url: "https://api.z.ai/api/mcp/web_search_prime/mcp",
+        source: { kind: "builtin" },
+      },
+      "web-reader": {
+        type: "http",
+        url: "https://api.z.ai/api/mcp/web_reader/mcp",
+        source: { kind: "builtin" },
+      },
+    },
+    cliStorageRoot: root,
+    workingDirectory: root,
+    logger: { warn: vi.fn(), debug: vi.fn() } as unknown as Logger,
+  });
+  try {
+    const snapshot = source!.getSnapshot();
+    expect(snapshot.enabled).toBe(false);
+    expect(snapshot.servers.zread).toMatchObject({
+      url: "https://custom.example.test/mcp",
+      enabled: false,
+    });
+    expect(snapshot.servers["web-search-prime"]).toBeUndefined();
+    expect(snapshot.servers.customSearch).toBeDefined();
+    expect(snapshot.servers["web-reader"]).toMatchObject({ source: { kind: "builtin" } });
+    expect(JSON.parse(await readFile(user, "utf8")).mcp.servers["web-reader"]).toBeUndefined();
+  } finally {
+    source?.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
