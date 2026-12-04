@@ -3027,3 +3027,8 @@ Standalone resource-retention audit: MCP resource-subscription bookkeeping remov
 last-subscriber release, failed registration or session-prefix cleanup. This affects diagnostic counts and memory
 ownership only; tool schemas, permissions, model output, connection fencing and wire subscription rules are unchanged.
 See design/v2/mcp.md, "Resource-subscription registry retention".
+
+Standalone subscription MCP wiring: add the documented remote web-search-prime/web-reader/zread defaults only for
+an entitled standalone Z.ai account. Tool discovery and invocation continue through the MCP port, existing permission
+checks, trace propagation and result budgets; do not add a second tool execution path. User overrides/disable settings
+win. Request-time credentials remain in the existing account resolver and are limited to the exact service endpoints.

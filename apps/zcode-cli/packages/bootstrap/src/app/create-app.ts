@@ -1,3 +1,4 @@
+import { createSubscriptionMcpRuntime } from "./subscription-mcp/module.js";
 import { createWorkspaceMcpTrust } from "../workspace-mcp-trust/index.js";
 import { createAppMcpConfigurationSource } from "./dynamic-mcp-config.js";
 import { createAppSkillPort } from "./dynamic-skill-catalog.js";
@@ -416,12 +417,24 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
         : undefined;
     // 先挂上处理，MCP 获取失败时 skill 目录的拒绝不成为未处理的 rejection。
     skillCatalogPending?.catch(() => undefined);
+    const subscriptionMcp =
+      options.providerRuntimeHeadersPort &&
+      options.officialCommandEnv === undefined &&
+      options.mcpPort === undefined &&
+      options.mcpPortFactory === undefined
+        ? createSubscriptionMcpRuntime({
+            registry: options.providerRegistry,
+            headersPort: options.providerRuntimeHeadersPort,
+            context: { sessionId, traceContext },
+          })
+        : undefined;
     mcpConfigurationSource = await createAppMcpConfigurationSource({
       options,
       configResult,
       runtimeFeatures: pluginRuntimeFeatures,
       pluginOutcome,
       builtInMcpServers,
+      defaultMcpServers: subscriptionMcp?.servers,
       cliStorageRoot,
       workingDirectory,
       logger,
@@ -587,6 +600,7 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       // MCP 开关可由配置热更新打开，所以端口始终创建，不按启动时的开关省略。
       options.mcpPortFactory?.({ workingDirectory }) ??
       createMcpAdapter({
+        ...(subscriptionMcp ? { remoteRequestAuth: subscriptionMcp.remoteRequestAuth } : {}),
         clientVersion: appVersion,
         env: options.env,
         logger,

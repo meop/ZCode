@@ -3,6 +3,7 @@ import { access, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import test from "node:test";
+import { ZCODE_APP_VERSION_ENV, ZCODE_VERSION } from "@zcode/shared";
 import {
   ZCODE_BUILTIN_PROVIDER_CONFIG_FILE_ENV,
   ZCODE_PERSONAL_PROVIDER_CONFIG_FILE_ENV,
@@ -32,9 +33,48 @@ test("preserves explicitly injected provider runtime paths", async () => {
   });
 
   assert.deepEqual(prepared, {
+    ZCODE_BASE_URL: "https://zcode.z.ai",
+    [ZCODE_APP_VERSION_ENV]: ZCODE_VERSION,
     [ZCODE_BUILTIN_PROVIDER_CONFIG_FILE_ENV]: "/injected/zcode-builtin.json",
     [ZCODE_PERSONAL_PROVIDER_CONFIG_FILE_ENV]: "/injected/personal.json",
   });
+});
+
+test("supplies the upstream product version before standalone model headers are built", async () => {
+  const prepared = await prepareCliProviderRuntimeEnv({
+    argv: ["tui"],
+    appVersion: "4.0.0",
+    env: {
+      [ZCODE_BUILTIN_PROVIDER_CONFIG_FILE_ENV]: "/injected/builtin.json",
+      [ZCODE_PERSONAL_PROVIDER_CONFIG_FILE_ENV]: "/injected/personal.json",
+    },
+  });
+  assert.equal(prepared[ZCODE_APP_VERSION_ENV], "4.0.0");
+});
+
+test("preserves a GUI-injected product version over the standalone build default", async () => {
+  const prepared = await prepareCliProviderRuntimeEnv({
+    argv: ["app-server"],
+    appVersion: "4.0.0",
+    env: {
+      [ZCODE_APP_VERSION_ENV]: "9.8.7",
+      [ZCODE_BUILTIN_PROVIDER_CONFIG_FILE_ENV]: "/injected/builtin.json",
+      [ZCODE_PERSONAL_PROVIDER_CONFIG_FILE_ENV]: "/injected/personal.json",
+    },
+  });
+  assert.equal(prepared[ZCODE_APP_VERSION_ENV], "9.8.7");
+});
+
+test("supplies plugin endpoint defaults without replacing an explicit origin", async () => {
+  const prepared = await prepareCliProviderRuntimeEnv({
+    argv: ["tui"],
+    env: {
+      [ZCODE_BUILTIN_PROVIDER_CONFIG_FILE_ENV]: "/injected/builtin.json",
+      [ZCODE_PERSONAL_PROVIDER_CONFIG_FILE_ENV]: "/injected/personal.json",
+      ZCODE_BASE_URL: "https://custom.example.test",
+    },
+  });
+  assert.equal(prepared.ZCODE_BASE_URL, "https://custom.example.test");
 });
 
 test("resolves the development ZCode Built-in Config and shared Personal Config", async () => {
