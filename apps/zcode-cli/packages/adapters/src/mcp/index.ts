@@ -139,7 +139,13 @@ const MCP_STDIO_ERROR_MESSAGE_MAX_CHARS = 512;
  */
 const MAX_TRACKED_SERVER_REQUEST_IDS = 64;
 
+export interface McpRemoteRequestAuth {
+  handles(config: McpServerConfig): boolean;
+  wrapFetch(fetch: typeof globalThis.fetch, config: McpServerConfig): typeof globalThis.fetch;
+}
+
 export interface CreateMcpAdapterOptions {
+  remoteRequestAuth?: McpRemoteRequestAuth;
   clientName?: string;
   clientVersion?: string;
   connectionContext?: McpConnectionContext;
@@ -316,6 +322,7 @@ class NodeMcpAdapter implements McpPort {
   private readonly mcpOAuth?: McpOAuthRuntimeOptions;
   private readonly network?: NetworkEgressEnvPolicy;
   private readonly nodeFallback?: McpNodeFallbackProvider;
+  private readonly remoteRequestAuth?: McpRemoteRequestAuth;
   private readonly officialMcpAuth?: CreateMcpAdapterOptions["officialMcpAuth"];
   private readonly telemetry?: McpTelemetryTracker;
   private readonly connectionGenerations = new Map<string, number>();
@@ -404,6 +411,7 @@ class NodeMcpAdapter implements McpPort {
     this.network = options.network;
     this.nodeFallback = options.nodeFallback;
     this.officialMcpAuth = options.officialMcpAuth;
+    this.remoteRequestAuth = options.remoteRequestAuth;
     this.telemetry = options.telemetry;
     this.workingDirectory = options.workingDirectory;
     this.workspaceKey = options.workspaceKey;
@@ -2355,11 +2363,11 @@ class NodeMcpAdapter implements McpPort {
       const client = this.records.get(serverName)?.client;
       if (client) this.invalidateConnection(serverName, generation, client);
     };
+    const transportFetch = createMcpTransportFetch({ env: this.env, network: this.network });
     const fetch = countNetworkFailures(
-      createMcpTransportFetch({
-        env: this.env,
-        network: this.network,
-      }),
+      this.remoteRequestAuth?.handles(config)
+        ? this.remoteRequestAuth.wrapFetch(transportFetch, config)
+        : transportFetch,
       onNetworkFailures,
     );
     if (config.type === "http") {
@@ -2452,7 +2460,7 @@ class NodeMcpAdapter implements McpPort {
     if (config.type === "stdio") return undefined;
     // 官方鉴权与 OAuth 互斥：官方 MCP 的失败只能由 ZCode 登录/套餐解决，
     // 交出任何 authProvider 都会让 401 误转成 MCP 授权流程。
-    if (isOfficialAuthConfig(config)) return undefined;
+    if (isOfficialAuthConfig(config) || this.remoteRequestAuth?.handles(config)) return undefined;
     const authorizationCodeOAuthConfig = resolveAuthorizationCodeOAuthConfig(config);
     if (authorizationCodeOAuthConfig) {
       return createMcpOAuthTokenProvider({
