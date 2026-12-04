@@ -326,3 +326,13 @@ Manual verification should include:
 - Runtime/session/tool contracts are unchanged.
 - No new environment variables are introduced.
 - `npm run lint` and `npm test` pass before implementation is considered done.
+
+## Bun worker transport compatibility
+
+The packaged OpenTUI parser worker must bridge `worker_threads.parentPort` whenever it is running in a Node-style
+worker, even if the runtime also exposes a global Web Worker `postMessage`. Bun exposes both APIs but delivers
+Node-worker input through parentPort. Checking only for global postMessage skips the receive bridge and loses INIT.
+Patch the pinned dependency at its transport boundary; do not change Markdown content or disable concealment.
+A bounded regression must initialize the real parser with a Bun-shaped global, load the shipped Markdown and inline
+grammars, and return heading/strong/code/conceal captures. Also execute the packaged Bun path and render a real frame
+before claiming the terminal display is fixed. Node transport remains supported; no cache or user session edits.
