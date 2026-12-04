@@ -45,7 +45,7 @@ Options:
     Remove whole tools for this prompt/TUI run only; saved settings are unchanged.
     Comma or space-separated tool names, e.g. "Bash Edit".
     "Bash(git *)" removes all of Bash; command patterns are not matched.
-  --toolsearch-mode <auto|native|local|off> ToolSearch mode (default: off; this launch only)
+  --toolsearch-mode <auto|native|local|off> ToolSearch mode (default: local; this launch only)
   --total-tokens-reminder <on|off> Token budget reminder for --prompt, --target, or TUI (default: off; this launch only)
   --agent-always-background <on|off> Always run subagents in the background for --prompt, --target, or TUI (default: on; this launch only)
   --force-mcs      Force mid-conversation system projection for Anthropic providers

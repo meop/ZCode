@@ -227,11 +227,13 @@ it.each(["anthropic", "openai-compatible"] as const)(
       { ...input, entries },
     );
     let body: any;
+    let headers: Headers | undefined;
     const options = {
       apiKey: "fixture",
       baseURL: "https://provider.example/v1",
       fetch: async (_url: unknown, init?: RequestInit) => {
         body = JSON.parse(String(init?.body));
+        headers = new Headers(init?.headers);
         return new Response(
           JSON.stringify({ error: { type: "invalid_request_error", message: "capture" } }),
           { status: 400, headers: { "content-type": "application/json" } },
@@ -253,6 +255,12 @@ it.each(["anthropic", "openai-compatible"] as const)(
     ).rejects.toBeDefined();
     const names = body.tools.map((tool: any) => tool.name ?? tool.function.name);
     expect(names).toEqual(["LocalToolSearch", "DeferredToolCall"]);
+    if (providerKind === "anthropic") {
+      expect(headers?.get("anthropic-beta")).toBeNull();
+      expect(
+        body.tools.some((tool: any) => tool.defer_loading || tool.type?.startsWith("tool_search")),
+      ).toBe(false);
+    }
     const searchTool = body.tools[0].function ?? body.tools[0];
     expect(searchTool.description).toContain(
       'Query forms:\nRegular expressions are not supported. Use space-separated keywords for broad searches, or "select:<name>[,<name>...]" for exact tool names. Characters such as "|" and ".*" are treated literally. For example, use "shell terminal execute command".',
