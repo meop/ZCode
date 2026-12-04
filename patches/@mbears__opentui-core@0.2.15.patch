@@ -1,7 +1,8 @@
 diff --git a/index-ba782b4w.js b/index-ba782b4w.js
+index 4c07dd933f4aec19a86838d9d05747759160c2ea..246691ff3b3e6e71fb4ba0c499ab68cf67f881ab 100644
 --- a/index-ba782b4w.js
 +++ b/index-ba782b4w.js
-@@ -10754,6 +10754,8 @@
+@@ -10754,6 +10754,8 @@ var defineEnum2 = defineEnum;
  // src/zig-structs.ts
  var rgbaPackTransform = (rgba) => rgba ? ptr(rgba.buffer) : null;
  var rgbaUnpackTransform = (ptr2) => ptr2 ? RGBA.fromArray(new Uint16Array(toArrayBuffer(ptr2, 0, 8))) : undefined;
@@ -10,7 +11,7 @@ diff --git a/index-ba782b4w.js b/index-ba782b4w.js
  var StyledChunkStruct = defineStruct2([
    ["text", "char*"],
    ["text_len", "u64", { lengthOf: "text" }],
-@@ -12896,7 +12898,13 @@
+@@ -12896,7 +12898,13 @@ class FFIRenderLib {
        return;
      }
      const chunksBuffer = StyledChunkStruct.packList(chunks);
@@ -25,7 +26,7 @@ diff --git a/index-ba782b4w.js b/index-ba782b4w.js
    }
    textBufferGetLineCount(buffer) {
      return this.opentui.symbols.textBufferGetLineCount(buffer);
-@@ -13784,7 +13792,13 @@
+@@ -13784,7 +13792,13 @@ class FFIRenderLib {
        return;
      }
      const chunksBuffer = StyledChunkStruct.packList(nonEmptyChunks);
@@ -40,3 +41,17 @@ diff --git a/index-ba782b4w.js b/index-ba782b4w.js
    }
    editorViewSetTabIndicator(view, indicator) {
      this.opentui.symbols.editorViewSetTabIndicator(view, indicator);
+diff --git a/parser.worker.js b/parser.worker.js
+index 8172391e89940eeb1f6d5b386ace8cfa3be0f02c..516ec809e66f8cfc842ef4a81b52456c4697b729 100644
+--- a/parser.worker.js
++++ b/parser.worker.js
+@@ -268,7 +268,8 @@ async function writeFilePortable(destination, data, options) {
+ // src/lib/tree-sitter/parser.worker.ts
+ var self = globalThis;
+ var nodeParentPort = parentPort;
+-if (!isMainThread && nodeParentPort && typeof self.postMessage !== "function") {
++// Bun 同时暴露 Web Worker 全局 API；worker_threads 入站消息仍必须经 parentPort 桥接。
++if (!isMainThread && nodeParentPort) {
+   self.postMessage = (message) => {
+     nodeParentPort.postMessage(message);
+   };
