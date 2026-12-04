@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "suites": [
+    {
+      "id": "cli",
+      "package": "cli",
+      "runner": "node-registered",
+      "features": [
+        "standalone commands and selection",
+        "session input history",
+        "usage and terminal title",
+        "Bun workers and packaging",
+        "provider environment",
+        "test-profile isolation"
+      ],
+      "required": [
+        "tests/cwd-option.test.ts",
+        "tests/bun-runtime.test.mjs",
+        "tests/provider-runtime-env.test.ts",
+        "tests/cli.unit.test.ts"
+      ]
+    },
+    {
+      "id": "tui",
+      "package": "tui",
+      "runner": "node",
+      "features": [
+        "Markdown and native style ownership",
+        "bounded diff and highlighting",
+        "usage and transcript projection"
+      ],
+      "files": ["tests"]
+    },
+    {
+      "id": "workflow",
+      "package": "dynamic-workflow-runtime",
+      "runner": "vitest",
+      "features": [
+        "worker isolation",
+        "cancellation and recovery",
+        "workflow subprocess lifecycle"
+      ],
+      "files": ["tests"]
+    },
+    {
+      "id": "standalone-auth-and-mcp",
+      "package": "bootstrap",
+      "runner": "vitest",
+      "features": [
+        "standalone account persistence",
+        "subscription MCP authentication and overrides",
+        "official plugin launchers",
+        "event retention",
+        "process memory diagnostics"
+      ],
+      "files": [
+        "tests/auth-login.test.ts",
+        "tests/standalone-zai-platform-token.test.ts",
+        "tests/standalone-official-auth.test.ts",
+        "tests/subscription-mcp.test.ts",
+        "tests/dynamic-mcp-config.test.ts",
+        "tests/coding-plan-usage.test.ts",
+        "tests/runtime-config.test.ts",
+        "tests/session-persistence.test.ts",
+        "tests/official-plugin-runtime.test.ts",
+        "tests/official-plugin-cache-fs.test.ts",
+        "tests/process-resource-sampler.test.ts",
+        "tests/session-event-store-retention.protocol.test.ts"
+      ]
+    },
+    {
+      "id": "adapters",
+      "package": "adapters",
+      "runner": "vitest",
+      "features": [
+        "credential recovery and desktop compatibility",
+        "MCP pool ownership and remote reconnect",
+        "bounded resource subscriptions",
+        "tool discovery wire protocol"
+      ],
+      "files": [
+        "tests/auth.test.ts",
+        "tests/config.test.ts",
+        "tests/session-store.test.ts",
+        "tests/usage-query.test.ts",
+        "tests/credential-security-standalone-fallback.test.ts",
+        "tests/credential-security-desktop-fallback.test.ts",
+        "tests/credential-security-desktop-fallback-native.test.ts",
+        "tests/credential-recovery-fence.test.ts",
+        "tests/mcp-connection-pool.test.ts",
+        "tests/mcp-remote-recovery.test.ts",
+        "tests/mcp-resource-subscription-retention.test.ts",
+        "tests/tool-search-wire.test.ts",
+        "tests/tool-search-mcp.test.ts",
+        "tests/skill-catalog.test.ts",
+        "tests/skills.test.ts",
+        "tests/mcp-resource-subscription-state.test.ts",
+        "tests/mcp-tool-catalog-cache.test.ts",
+        "tests/mcp-config-source-registry.test.ts",
+        "tests/mcp-config-source-lifecycle.test.ts",
+        "tests/watched-source-failures.test.ts",
+        "tests/watched-source-directories.test.ts",
+        "tests/memory-diagnostics/recorder.test.ts"
+      ]
+    },
+    {
+      "id": "core-tools",
+      "package": "core",
+      "runner": "vitest",
+      "features": [
+        "Bash output budget and removed cwd recovery",
+        "bounded Read and continuation state",
+        "automatic compaction",
+        "tool discovery and schema exposure"
+      ],
+      "files": [
+        "tests/bash-handler.test.ts",
+        "tests/file-tool-port.test.ts",
+        "tests/read-file-state.test.ts",
+        "tests/compact-policy.test.ts",
+        "tests/tool-search.test.ts",
+        "tests/tool-search/contract.test.ts",
+        "tests/tool-search-result-budget.test.ts",
+        "tests/tool-search-exposure.test.ts"
+      ]
+    },
+    {
+      "id": "engineering",
+      "package": "repo",
+      "runner": "node",
+      "features": ["release gate and packaging integrity", "upstream lint admission"],
+      "files": [
+        "scripts/test/cli-lint-admission.test.mjs",
+        "scripts/test/cli-packaging.test.mjs",
+        "scripts/test/cli-acceptance.test.mjs",
+        "scripts/test/cli-runtime-bench.test.mjs"
+      ]
+    }
+  ],
+  "liveRequiredServers": [
+    "node_repl",
+    "plugin:documents:documents",
+    "plugin:pdf:pdf",
+    "plugin:presentations:presentations",
+    "plugin:spreadsheets:spreadsheets",
+    "plugin:zcode-site:sites",
+    "plugin:image-search:image_search",
+    "web-reader",
+    "web-search-prime",
+    "zread"
+  ],
+  "upstreamBase": "a4b4445141eb7d3b3e99eada9292775383bfc44e"
+}
