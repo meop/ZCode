@@ -261,8 +261,11 @@ The headless regression starts two fresh CLI processes with an isolated HOME and
 verifies a 0600 secret and encrypted credential file, then reopens the cached login without a keyring.
 
 For the first push of a new version branch, upstream's engineering hook assumes its internal `origin/staging` exists.
-Use the pinned upstream base explicitly, for example `ZCODE_AFFECTED_TEST_BASE=82a618d43999f50b22115cfba5d602ec2c6b9e8b
-git push -u fork cli/v4.2.0`. This runs the affected-test gate against our real upstream base.
+Use the pinned upstream base to run the affected-test gate:
+
+```sh
+ZCODE_AFFECTED_TEST_BASE=82a618d43999f50b22115cfba5d602ec2c6b9e8b git push -u fork cli/v4.2.0
+```
 
 ## Launch model and effort
 

@@ -69,7 +69,7 @@ const createChildContext = (
 const writeEntry = async (lowered: string): Promise<{ path: string; dispose: () => Promise<void> }> => {
   const root = await mkdtemp(join(tmpdir(), "dwf-child-cmd-"));
   const path = join(root, "run.mjs");
-  await writeFile(path, renderChildEntry({ lowered }, { runId: "run" }), "utf8");
+  await writeFile(path, renderChildEntry({ lowered, run: { id: "run" } }, { runId: "run" }), "utf8");
   return { path, dispose: () => rm(root, { force: true, recursive: true }) };
 };
 
@@ -89,7 +89,7 @@ test("runs the sandbox child from the entry file and writes the NDJSON completio
 
     const exitCode = await run(ctx);
 
-    assert.equal(exitCode, 0);
+    assert.equal(exitCode, 0, stderr());
     assert.equal(stderr(), "");
     const lines = stdout()
       .split("\n")
@@ -111,7 +111,7 @@ test("reports a lowered-body syntax error as an error completion, not a crash", 
 
     const exitCode = await run(ctx);
 
-    assert.equal(exitCode, 0);
+    assert.equal(exitCode, 0, stderr());
     assert.equal(stderr(), "");
     const message = JSON.parse(stdout().trim());
     assert.equal(message.kind, "complete");

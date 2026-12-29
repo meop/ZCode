@@ -47,9 +47,9 @@ const ready = (providerId: "zai" | "bigmodel") => ({
       ? { access_token: "test-oauth-token" }
       : { accessToken: "test-business-token", refreshToken: "test-refresh-token" },
 });
+const TEST_ZAI_BUSINESS_TOKEN = "test-platform-token";
 const TEST_PROJECT_MATERIAL = {
   token: "test-project-token",
-  zaiBusinessToken: "test-platform-token",
   apiKeyId: "test-api-key-id",
   organizationId: "test-org",
   projectId: "test-project",
@@ -110,7 +110,7 @@ async function fixture(t: TestContext, providerId: "zai" | "bigmodel" = "bigmode
         assert.deepEqual(JSON.parse(new TextDecoder().decode(request.body)), {
           token: "test-oauth-token",
         });
-        return response({ access_token: "test-business-token" });
+        return response({ access_token: TEST_ZAI_BUSINESS_TOKEN });
       }
       assert.equal(request.headers?.Authorization, `Bearer ${pollToken}`);
       assert.ok(options?.signal);
@@ -145,7 +145,7 @@ async function fixture(t: TestContext, providerId: "zai" | "bigmodel" = "bigmode
     apiKeyResolver: {
       async resolveMaterial(input, options) {
         assert.equal(input.family, providerId);
-        assert.equal(input.accessToken, "test-business-token");
+        assert.equal(input.accessToken, providerId === "zai" ? TEST_ZAI_BUSINESS_TOKEN : "test-business-token");
         assert.ok(options?.signal);
         return TEST_PROJECT_MATERIAL;
       },
@@ -214,7 +214,7 @@ for (const providerId of ["zai", "bigmodel"] as const) {
     if (providerId === "bigmodel")
       assert.equal(await f.store.load(keys.bigmodelRefreshToken), "test-refresh-token");
     else
-      assert.equal(await f.store.load(keys.zaiAccessToken), TEST_PROJECT_MATERIAL.zaiBusinessToken);
+      assert.equal(await f.store.load(keys.zaiAccessToken), TEST_ZAI_BUSINESS_TOKEN);
   });
 }
 
