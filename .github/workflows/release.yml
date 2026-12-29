@@ -7,7 +7,7 @@ name: release
 on:
   push:
     branches:
-      - 'cli/**'
+      - "cli/**"
   workflow_dispatch:
 
 permissions:

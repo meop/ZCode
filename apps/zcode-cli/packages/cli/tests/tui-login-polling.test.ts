@@ -145,7 +145,10 @@ async function fixture(t: TestContext, providerId: "zai" | "bigmodel" = "bigmode
     apiKeyResolver: {
       async resolveMaterial(input, options) {
         assert.equal(input.family, providerId);
-        assert.equal(input.accessToken, providerId === "zai" ? TEST_ZAI_BUSINESS_TOKEN : "test-business-token");
+        assert.equal(
+          input.accessToken,
+          providerId === "zai" ? TEST_ZAI_BUSINESS_TOKEN : "test-business-token",
+        );
         assert.ok(options?.signal);
         return TEST_PROJECT_MATERIAL;
       },
