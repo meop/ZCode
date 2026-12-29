@@ -227,8 +227,8 @@ describe("official mcp auth fetch", () => {
     },
   );
 
-  it("passes a large chunked tools/list response through for MCP parsing", async () => {
-    const tools = Array.from({ length: 65 }, (_, index) => ({
+  it.each([65, 800])("passes a chunked tools/list response with %i tools through", async (toolCount) => {
+    const tools = Array.from({ length: toolCount }, (_, index) => ({
       description: "x".repeat(1_400),
       inputSchema: { type: "object" },
       name: `tool_${index}`,

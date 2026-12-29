@@ -337,7 +337,6 @@ export function createOfficialMcpAuthFetch(
   return authFetch as typeof globalThis.fetch;
 }
 
-// 大工具目录超过旧的 64 KiB 预算时，诊断会在交付原响应前等待副本取消。
 const MAX_DIAGNOSTIC_RESPONSE_BYTES = 1024 * 1024;
 
 async function classifyOfficialMcpResponse(
@@ -393,7 +392,8 @@ async function readBoundedResponseText(
       if (chunk.done) break;
       total += chunk.value.byteLength;
       if (total > maxBytes) {
-        await reader.cancel();
+        // 副本取消可能等原响应开始消费，不能阻塞交付。
+        void reader.cancel().catch(() => undefined);
         return undefined;
       }
       text += decoder.decode(chunk.value, { stream: true });

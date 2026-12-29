@@ -230,3 +230,20 @@ async function waitForProjectToken<T>(run: () => Promise<T>, signal?: AbortSigna
   signal.throwIfAborted();
   return value;
 }
+
+/** The platform JWT is a JWT without the client_id claim Z.ai's OAuth access token carries. */
+export function isZaiPlatformToken(token: string): boolean {
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  try {
+    const claims = JSON.parse(Buffer.from(parts[1]!, "base64url").toString("utf8")) as unknown;
+    return (
+      typeof claims === "object" &&
+      claims !== null &&
+      !Array.isArray(claims) &&
+      !("client_id" in claims)
+    );
+  } catch {
+    return false;
+  }
+}

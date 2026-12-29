@@ -55,7 +55,6 @@
       ],
       "files": [
         "tests/auth-login.test.ts",
-        "tests/standalone-zai-platform-token.test.ts",
         "tests/standalone-official-auth.test.ts",
         "tests/subscription-mcp.test.ts",
         "tests/dynamic-mcp-config.test.ts",
@@ -88,6 +87,7 @@
         "tests/credential-security-desktop-fallback-native.test.ts",
         "tests/credential-recovery-fence.test.ts",
         "tests/mcp-connection-pool.test.ts",
+        "tests/mcp-official-auth.test.ts",
         "tests/mcp-remote-recovery.test.ts",
         "tests/mcp-resource-subscription-retention.test.ts",
         "tests/tool-search-wire.test.ts",
@@ -149,5 +149,5 @@
     "web-search-prime",
     "zread"
   ],
-  "upstreamBase": "a4b4445141eb7d3b3e99eada9292775383bfc44e"
+  "upstreamBase": "82a618d43999f50b22115cfba5d602ec2c6b9e8b"
 }
