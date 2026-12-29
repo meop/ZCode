@@ -351,5 +351,5 @@ CLI tests that inject a fake app must also inject custom-command discovery when 
 ## Official HTTP response diagnostics
 
 Diagnostics inspect at most 1 MiB of a cloned JSON response. If a chunk crosses that limit, cancel the clone without
-waiting for the original stream to be consumed. The MCP client owns the original response and reads its complete
-tool list.
+waiting for the original stream to be consumed. The MCP client owns the original response and reads its complete tool
+list.

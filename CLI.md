@@ -5,7 +5,12 @@ zcode-cli is ZCode's CLI and TUI, built by [meop/ZCode](https://github.com/meop/
 runtime asset inside, with an additional Bun Linux x64 trial archive starting in rc.3, released for each upstream ZCode release with custom patches for running
 it on its own, without the desktop app.
 
-## Status of 4.0.0
+## Status of 4.2.0
+
+This port uses Z.ai's 4.2.0 source sync, `82a618d4`, listed in the upstream README. The fork version is `4.2.0-rc.1`.
+The [4.2.0 port record](docs/cli-ports/4.2.0.md) covers the stack comparison and verification.
+
+## 4.0.0 history
 
 Based on upstream tag `v4.0.0` (`a4b44451`), with `VERSION=4.0.0-rc.6`, published as
 [4.0.0-rc.6](https://github.com/meop/ZCode/releases/tag/zcode-cli-v4.0.0-rc.6).
@@ -45,10 +50,10 @@ Starting with RC.7, `doctor` distinguishes the fork release version, full app ve
 Stable 4.0.0 promotes the rc.7 runtime without code changes, following the operator's stability confirmation.
 Its release/app versions are both 4.0.0; the independently reported CLI workspace version remains 0.18.0.
 
-- **`cli/v<upstream>`**: one branch per upstream release, holding this fork's commits on top of that
-  release's tagged upstream commit. Upstream tags are the release signal; untagged source-sync commits do not
-  automatically qualify as supported releases. Older working branches can serve maintenance fixes; discard a
-  superseded, unfinished port only after its replacement works.
+- **`cli/v<upstream>`** is one branch per upstream release, holding the fork's commits on the verified release source.
+  Prefer the upstream tag when it identifies that source. For an untagged release, confirm the source-sync commit
+  against upstream history, package version and release documentation, and pin its full SHA in the port record. Keep
+  older working branches for maintenance.
 - **`VERSION`** supplies the executable version, including its pre-release suffix. The app version sent to upstream
   services remains the base GUI release from root `package.json`. The upstream CLI workspace keeps its own version
   in `apps/zcode-cli/package.json`; `doctor` reports all three as `releaseVersion`, `appVersion`, and
@@ -56,10 +61,10 @@ Its release/app versions are both 4.0.0; the independently reported CLI workspac
   `VERSION` has no release yet builds every target and releases that commit, tagged `zcode-cli-v<VERSION>` and titled
   `v<VERSION>`. The tag carries the project's name because the fork keeps upstream's own `v<semver>` tags. A
   `VERSION` with a pre-release suffix (`3.18.0-rc.1`) is published as a pre-release, which ghpm's latest skips.
-- **A new upstream release** (the `upstream` workflow opens an issue for one): make `cli/v<new>` from the new
-  tagged upstream release commit. Review the latest working stack and any unfinished newer port, then adapt their
-  behavior to the new source. Cherry-picking is a starting point, not the acceptance criterion. Preserve working older
-  releases. Release pre-releases (`<new>-rc.1`, `-rc.2`, …) while it settles, and `<new>` once it works.
+- **A new upstream release** (the `upstream` workflow opens an issue for one): make `cli/v<new>` from the verified
+  upstream release commit. Review the latest working stack and any unfinished newer port, then adapt their behavior to
+  the new source. Cherry-picking is a starting point, not the acceptance criterion. Preserve working older releases.
+  Release pre-releases (`<new>-rc.1`, `-rc.2`, …) while it settles, and `<new>` once it works.
 - The default branch is the newest working `cli/v*`, since GitHub runs the scheduled `upstream` workflow from there.
 - ghpm installs the releases as `zcode` (`uri = "github.com/meop/ZCode"`).
 
@@ -103,7 +108,7 @@ Distinguish patch-equivalence, source review, automated tests, manual observatio
 a skipped check as passed or infer behavior preservation from a clean cherry-pick. Documentation-only follow-ups may
 follow the pinned executable-source commit; do not move an existing release tag to include them.
 
-These maintenance rules apply to every CLI overlay branch. Keep one tight, reviewable stack on each tagged upstream
+These maintenance rules apply to every CLI overlay branch. Keep one tight, reviewable stack on each verified upstream
 release; port that stack onto the next release rather than accumulating upstream merges in a long-lived development
 branch. Audit the complete overlay with `git diff <upstream-base> HEAD` and compare ports with `git range-diff`.
 
@@ -216,16 +221,9 @@ runs upstream's checks.
 
 ## The patches
 
-- **Z.ai sign-in** (`adapters/src/auth/coding-plan-api-key.ts`, `bootstrap/src/auth-login.ts`,
-  `bootstrap/src/app/standalone-account-provider-runtime.ts`). Z.ai's OAuth token lasts an hour, has no refresh, and
-  its exchange for the platform JWT (`api.z.ai/api/auth/z/login`) is rate limited; the platform JWT lasts months. The
-  desktop app exchanges once at sign-in and stores the platform JWT as `oauth:zai:access_token`. Upstream's CLI stored
-  the OAuth token and exchanged it in every process, so it failed on the limit (`project_token_login_failed`, the
-  server saying "Z.ai user information is invalid") and, an hour after login, for good. Here sign-in stores the
-  platform JWT; a stored platform JWT, from either app, is used without exchanging, and a 401 from the business API,
-  bare or Bearer, exchanges it after all on the retry; a stored OAuth token is swapped for the platform JWT after its
-  first exchange, by compare-and-set under the credential file's lock, so a newer login is never overwritten. The two
-  apps share `~/.zcode/v2/credentials.json`.
+- **Z.ai sign-in**. Upstream 4.2.0 exchanges the OAuth token for the long-lived platform JWT at sign-in and stores it in
+  the credential field shared with the desktop app. Standalone launches reuse that business token to obtain project
+  tokens. Sign in again if a credential file still contains an OAuth token from an older client.
 - **The ZCode release** (`cli/scripts/build.mjs`). The desktop build defines `__ZCODE_VERSION__` as its release; the
   CLI build never did, so the CLI told Z.ai's servers `0.0.0-dev`, and Sites refused it as too old (3609). The CLI
   build defines it from the repo's version; `zcode version` prints the fork's `VERSION` release.
@@ -263,8 +261,8 @@ The headless regression starts two fresh CLI processes with an isolated HOME and
 verifies a 0600 secret and encrypted credential file, then reopens the cached login without a keyring.
 
 For the first push of a new version branch, upstream's engineering hook assumes its internal `origin/staging` exists.
-Use the actual tagged base explicitly, for example `ZCODE_AFFECTED_TEST_BASE=v4.0.0 git push -u fork cli/v4.0.0`.
-This runs the affected-test gate against our real upstream base.
+Use the pinned upstream base explicitly, for example `ZCODE_AFFECTED_TEST_BASE=82a618d43999f50b22115cfba5d602ec2c6b9e8b
+git push -u fork cli/v4.2.0`. This runs the affected-test gate against our real upstream base.
 
 ## Launch model and effort
 

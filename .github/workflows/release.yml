@@ -155,7 +155,7 @@ jobs:
 
           Node SEA archives retain their existing names for all six platforms. The additional \`zcode-cli-${VERSION}-bun-linux-x64.tar.gz\` archive uses Bun on Linux x64; both archives contain a command named \`zcode\`. No installed Node or Bun is required.
 
-          This release includes production minification, lightweight plugin hosts, native styled-text and Markdown fixes, subscription MCP support, bounded tool output, local tool discovery, isolated test profiles and explicit release/app/CLI version diagnostics. Linux measurements showed lower process-tree memory and faster warm startup with Bun. Automated source and packaged acceptance checks gate publication; a long authenticated memory soak and wider-platform Bun validation remain unperformed.
+          The [port record](https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/cli-ports/${VERSION%%-rc.*}.md) describes the patch stack, validation and remaining coverage. Automated source and packaged acceptance checks gate publication.
 
           Verify downloads with the attached SHA256SUMS.
           EOF
