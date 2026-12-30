@@ -7,7 +7,9 @@ it on its own, without the desktop app.
 
 ## Status of 4.2.0
 
-This port uses Z.ai's 4.2.0 source sync, `82a618d4`, listed in the upstream README. The fork version is `4.2.0-rc.1`.
+This port uses Z.ai's 4.2.0 source sync, `82a618d4`, listed in the upstream README.
+[Stable 4.2.0](https://github.com/meop/ZCode/releases/tag/zcode-cli-v4.2.0) promotes the runtime from
+[4.2.0-rc.1](https://github.com/meop/ZCode/releases/tag/zcode-cli-v4.2.0-rc.1) after operator testing.
 The [4.2.0 port record](docs/cli-ports/4.2.0.md) covers the stack comparison and verification.
 
 ## 4.0.0 history
